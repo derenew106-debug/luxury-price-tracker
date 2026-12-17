@@ -10,7 +10,8 @@
     "crawl:watch": "node src/crawl.mjs --only=watch",
     "crawl:bag": "node src/crawl.mjs --only=bag",
     "serve": "node src/server.mjs",
-    "export": "node src/export-excel.mjs"
+    "export": "node src/export-excel.mjs",
+    "build:pages": "node src/build-pages.mjs"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

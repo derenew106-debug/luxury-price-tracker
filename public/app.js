@@ -26,7 +26,7 @@ function fmtNative(price, currency, note) {
 }
 
 function imgSrc(item) {
-  if (item.local_image) return '/' + item.local_image.replace(/^\/+/, '');
+  if (item.local_image) return './' + item.local_image.replace(/^\/+/, '');
   if (item.image_url && !/loading_trans|spacer|NowPrinting/i.test(item.image_url)) return item.image_url;
   return PLACEHOLDER_IMG;
 }
@@ -407,7 +407,7 @@ async function loadCompareWatches(modelBase = null) {
         ${data.groups
           .map(
             (g) => `<div class="compare-group-card" onclick="loadCompareWatches('${esc(g.model_base)}')">
-              <img src="${g.sample_image ? '/' + esc(g.sample_image) : PLACEHOLDER_IMG}" onerror="this.src='${PLACEHOLDER_IMG}'" />
+              <img src="${g.sample_image ? './' + esc(g.sample_image.replace(/^\/+/, '')) : PLACEHOLDER_IMG}" onerror="this.src='${PLACEHOLDER_IMG}'" />
               <div style="flex:1; min-width:0;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                   <span style="font-size:11px; color:var(--gold); font-weight:700;">${esc(g.brand)}</span>
@@ -556,7 +556,7 @@ async function loadCompareBags(bagModel = null, bagSize = null, bagColor = null)
           ${data.groups
             .map((g) => {
               const thumb = g.sample_image
-                ? '/' + g.sample_image.replace(/^\/+/, '')
+                ? './' + g.sample_image.replace(/^\/+/, '')
                 : g.sample_image_url || PLACEHOLDER_IMG;
               const isBK = g.brand === 'HERMES' && /Birkin|Kelly/i.test(g.bag_model);
               const colorBadge = g.group_color

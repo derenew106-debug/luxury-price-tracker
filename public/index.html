@@ -124,7 +124,21 @@
     }
     th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); white-space: nowrap; }
     tr:hover td { background: rgba(255,255,255,0.025); }
-    .table-wrap { overflow-x: auto; }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    @media (max-width: 760px) {
+      header { padding: 10px 14px; }
+      .brand-title { font-size: 15px; }
+      nav.tabs { padding: 0 10px; }
+      nav.tabs button { padding: 10px 11px; font-size: 13px; }
+      main { padding: 14px 12px 50px; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .kpi { padding: 12px; }
+      .kpi .value { font-size: 20px; }
+      .filters input[type="search"] { min-width: 100%; }
+      .filters select { flex: 1; min-width: 44%; }
+      .modal-grid { grid-template-columns: 1fr !important; }
+      .modal { width: 96vw !important; max-height: 92vh !important; }
+    }
 
     .tag {
       display: inline-block; padding: 2px 8px; border-radius: 999px;
@@ -254,7 +268,7 @@
     </div>
     <div class="header-actions">
       <button class="btn" id="btnSync">🔄 同步最新雲端資料</button>
-      <a class="btn btn-gold" href="/api/export/excel" download>📥 匯出 Excel (.xlsx)</a>
+      <a class="btn btn-gold" id="btnExport" href="/api/export/excel" download>📥 匯出 Excel (.xlsx)</a>
     </div>
   </header>
 
@@ -550,6 +564,8 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="/app.js"></script>
+  <!-- STATIC_MODE_PLACEHOLDER -->
+  <script src="./static-api.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

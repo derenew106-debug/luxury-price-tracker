@@ -230,7 +230,7 @@ function handleMsrp(url) {
       latest_year: g.latest_year,
       is_discontinued: g.min_disc === 1,
       horo_url: g.horo_url,
-      image: mk?.local_image ? '/' + mk.local_image : g.horo_image,
+      image: mk?.local_image ? './' + mk.local_image.replace(/^\/+/, '') : g.horo_image,
       store_count: mk?.store_count || 0,
       item_count: mk?.item_count || 0,
       market_min: marketMin,
