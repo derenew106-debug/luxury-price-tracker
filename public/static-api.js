@@ -146,6 +146,7 @@
     const status = p.get('status') || 'all';
     const store = p.get('store') || 'all';
     const brand = p.get('brand') || 'all';
+    const series = p.get('series') || 'all';
     const dial = p.get('dial') || 'all';
     const year = p.get('year') || 'all';
     const bagModel = p.get('bag_model') || 'all';
@@ -169,6 +170,7 @@
       if (!omit.has('store') && store !== 'all' && r.store_key !== store) return false;
       if (!omit.has('brand') && brand !== 'all' && r.brand !== brand) return false;
       if (cat === 'watch') {
+        if (!omit.has('series') && series !== 'all' && r.series !== series) return false;
         if (!omit.has('dial') && dial !== 'all' && r.dial !== dial) return false;
         if (!omit.has('year') && year !== 'all' && r.watch_year !== year) return false;
       } else {
@@ -214,8 +216,8 @@
     if (cat === 'watch') {
       return {
         stores,
-        brands: facet('brand', ['brand', 'dial', 'year']),
-        series: facet('series', ['series']),
+        brands: facet('brand', ['brand', 'series', 'dial', 'year']),
+        series: facet('series', ['series', 'dial', 'year']),
         dials: facet('dial', ['dial']),
         years: facet('watch_year', ['year'], true),
         models: facet('model_base', ['model_base']),
@@ -367,6 +369,7 @@
     const msrpMap = buildMsrpBaseMap(msrpData);
 
     const brand = p.get('brand');
+    const series = p.get('series');
     const modelBase = (p.get('model_base') || '').trim();
     const dial = p.get('dial');
     const year = p.get('year');
@@ -376,6 +379,7 @@
     const filtered = watches.filter((w) => {
       if (!w.model_base) return false;
       if (brand && brand !== 'all' && w.brand !== brand) return false;
+      if (series && series !== 'all' && w.series !== series) return false;
       if (status === 'active' && w.status !== 'active') return false;
       if (status === 'gone' && w.status === 'active') return false;
       if (dial && dial !== 'all' && w.dial !== dial) return false;

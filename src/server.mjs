@@ -343,6 +343,7 @@ function handleFilters(url) {
     addEq('brand', 'brand', brand);
 
     if (cat === 'watch') {
+      addEq('series', 'series', p.get('series'));
       addEq('dial', 'dial', p.get('dial'));
       addEq('year', 'watch_year', p.get('year'));
     } else {
@@ -382,8 +383,8 @@ function handleFilters(url) {
   if (cat === 'watch') {
     return {
       stores,
-      brands: facet('brand', ['brand', 'dial', 'year']),
-      series: facet('series', ['series']),
+      brands: facet('brand', ['brand', 'series', 'dial', 'year']),
+      series: facet('series', ['series', 'dial', 'year']),
       dials: facet('dial', ['dial']),
       years: facet('watch_year', ['year'], true),
       models: facet('model_base', ['model_base']),
@@ -520,6 +521,7 @@ function handleCompareWatches(url) {
   const db = getDb();
   const p = url.searchParams;
   const brand = p.get('brand');
+  const series = p.get('series');
   const modelBase = (p.get('model_base') || '').trim();
   const dial = p.get('dial');
   const year = p.get('year');
@@ -531,6 +533,10 @@ function handleCompareWatches(url) {
   if (brand && brand !== 'all') {
     where.push('brand = ?');
     args.push(brand);
+  }
+  if (series && series !== 'all') {
+    where.push('series = ?');
+    args.push(series);
   }
   if (status === 'active') where.push(`status = 'active'`);
   else if (status === 'gone') where.push(`status != 'active'`);

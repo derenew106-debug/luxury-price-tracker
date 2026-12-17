@@ -279,6 +279,37 @@ const BRAND_LABELS = {
   CHANEL: 'CHANEL 香奈兒',
 };
 
+const WATCH_SERIES_LABELS = {
+  Submariner: 'Submariner 水鬼',
+  Daytona: 'Daytona 迪通拿',
+  Datejust: 'Datejust 日志型',
+  'GMT-Master II': 'GMT-Master II 格林威治',
+  'Yacht-Master': 'Yacht-Master 遊艇名仕',
+  'Yacht-Master II': 'Yacht-Master II 遊艇二號',
+  'Day-Date': 'Day-Date 星期日曆',
+  'Oyster Perpetual': 'Oyster Perpetual 蠔式恒動',
+  'Sky-Dweller': 'Sky-Dweller 天行者',
+  'Sea-Dweller': 'Sea-Dweller 海使',
+  'Land-Dweller': 'Land-Dweller 陸使',
+  Explorer: 'Explorer 探險家',
+  'Explorer II': 'Explorer II 探險家二號',
+  'Air-King': 'Air-King 空中霸王',
+  Milgauss: 'Milgauss 閃電針',
+  Deepsea: 'Deepsea 深潛鬼王',
+  '1908 / Cellini': '1908 / Cellini 切利尼',
+  'Royal Oak': 'Royal Oak 皇家橡樹',
+  'Royal Oak Offshore': 'Royal Oak Offshore 離岸型',
+  'Royal Oak Concept': 'Royal Oak Concept 概念型',
+  'Code 11.59': 'Code 11.59',
+  Millenary: 'Millenary 千禧',
+  Nautilus: 'Nautilus 金鷹',
+  Aquanaut: 'Aquanaut 海底探險家/手雷',
+  Calatrava: 'Calatrava 卡拉卓華',
+  Complications: 'Complications 複雜功能',
+  'Grand Complications': 'Grand Complications 超級複雜',
+  Cubitus: 'Cubitus',
+};
+
 function fillSelect(el, items, defaultLabel, opts = {}) {
   const prev = el.value || 'all';
   const { isStore = false, labelFn = null } = opts;
@@ -304,27 +335,25 @@ function fillSelect(el, items, defaultLabel, opts = {}) {
 }
 
 async function syncCompareWatchFilters() {
-  const qs = new URLSearchParams({
-    category: 'watch',
-    mode: 'compare',
-    brand: $('cwBrand').value,
-    dial: $('cwDial').value,
-    year: $('cwYear').value,
-    status: $('cwStatus').value,
-  });
-  const f = await api(`/api/filters?${qs}`);
-  const resetDial = fillSelect($('cwDial'), f.dials, '全部面盤');
-  const resetYear = fillSelect($('cwYear'), f.years, '全部年份', { labelFn: (v) => `${v}年` });
-  if (resetDial || resetYear) {
-    const qs2 = new URLSearchParams({
-      category: 'watch',
-      mode: 'compare',
-      brand: $('cwBrand').value,
-      dial: $('cwDial').value,
-      year: $('cwYear').value,
-      status: $('cwStatus').value,
-    });
-    const f2 = await api(`/api/filters?${qs2}`);
+  const fetchF = () =>
+    api(
+      `/api/filters?${new URLSearchParams({
+        category: 'watch',
+        mode: 'compare',
+        brand: $('cwBrand').value,
+        series: $('cwSeries').value,
+        dial: $('cwDial').value,
+        year: $('cwYear').value,
+        status: $('cwStatus').value,
+      })}`
+    );
+  const f = await fetchF();
+  const r0 = fillSelect($('cwSeries'), f.series, '全部款式', { labelFn: (v) => WATCH_SERIES_LABELS[v] || v });
+  const r1 = fillSelect($('cwDial'), f.dials, '全部面盤');
+  const r2 = fillSelect($('cwYear'), f.years, '全部年份', { labelFn: (v) => `${v}年` });
+  if (r0 || r1 || r2) {
+    const f2 = await fetchF();
+    fillSelect($('cwSeries'), f2.series, '全部款式', { labelFn: (v) => WATCH_SERIES_LABELS[v] || v });
     fillSelect($('cwDial'), f2.dials, '全部面盤');
     fillSelect($('cwYear'), f2.years, '全部年份', { labelFn: (v) => `${v}年` });
   }
@@ -337,6 +366,7 @@ async function syncWatchListFilters() {
         category: 'watch',
         store: $('wStore').value,
         brand: $('wBrand').value,
+        series: $('wSeries').value,
         dial: $('wDial').value,
         year: $('wYear').value,
         status: $('wStatus').value,
@@ -345,12 +375,14 @@ async function syncWatchListFilters() {
   const f = await fetchF();
   const r1 = fillSelect($('wStore'), f.stores, '全部錶店', { isStore: true });
   const r2 = fillSelect($('wBrand'), f.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
-  const r3 = fillSelect($('wDial'), f.dials, '全部面盤');
-  const r4 = fillSelect($('wYear'), f.years, '全部年份', { labelFn: (v) => `${v}年` });
-  if (r1 || r2 || r3 || r4) {
+  const r3 = fillSelect($('wSeries'), f.series, '全部款式', { labelFn: (v) => WATCH_SERIES_LABELS[v] || v });
+  const r4 = fillSelect($('wDial'), f.dials, '全部面盤');
+  const r5 = fillSelect($('wYear'), f.years, '全部年份', { labelFn: (v) => `${v}年` });
+  if (r1 || r2 || r3 || r4 || r5) {
     const f2 = await fetchF();
     fillSelect($('wStore'), f2.stores, '全部錶店', { isStore: true });
     fillSelect($('wBrand'), f2.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
+    fillSelect($('wSeries'), f2.series, '全部款式', { labelFn: (v) => WATCH_SERIES_LABELS[v] || v });
     fillSelect($('wDial'), f2.dials, '全部面盤');
     fillSelect($('wYear'), f2.years, '全部年份', { labelFn: (v) => `${v}年` });
   }
@@ -488,6 +520,7 @@ window.jumpToWatchCompare = async function (modelBase) {
   document.querySelectorAll('#mainTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'compare-watch'));
   document.querySelectorAll('main .section').forEach((s) => s.classList.toggle('active', s.id === 'sec-compare-watch'));
   $('cwBrand').value = 'all';
+  $('cwSeries').value = 'all';
   $('cwDial').value = 'all';
   $('cwYear').value = 'all';
   await syncCompareWatchFilters();
@@ -510,6 +543,7 @@ async function loadCompareWatches(modelBase = null) {
 
   const qs = new URLSearchParams({
     brand: $('cwBrand').value,
+    series: $('cwSeries').value,
     dial: $('cwDial').value,
     year: $('cwYear').value,
     status: $('cwStatus').value,
@@ -631,10 +665,10 @@ window.loadCompareWatches = loadCompareWatches;
 $('cwBtn').addEventListener('click', () => loadCompareWatches(selectedWatchModel));
 $('cwBackBtn').addEventListener('click', () => loadCompareWatches(null));
 $('cwSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCompareWatches(null); });
-for (const id of ['cwBrand', 'cwDial', 'cwYear', 'cwStatus']) {
+for (const id of ['cwBrand', 'cwSeries', 'cwDial', 'cwYear', 'cwStatus']) {
   $(id).addEventListener('change', async () => {
     await syncCompareWatchFilters();
-    loadCompareWatches(id === 'cwBrand' ? null : selectedWatchModel);
+    loadCompareWatches(id === 'cwBrand' || id === 'cwSeries' ? null : selectedWatchModel);
   });
 }
 
@@ -831,6 +865,7 @@ async function loadWatches(page = 1) {
     category: 'watch',
     store: $('wStore').value,
     brand: $('wBrand').value,
+    series: $('wSeries').value,
     dial: $('wDial').value,
     year: $('wYear').value,
     status: $('wStatus').value,
@@ -881,7 +916,7 @@ async function loadWatches(page = 1) {
 }
 $('wSearchBtn').addEventListener('click', () => loadWatches(1));
 $('wQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadWatches(1); });
-for (const id of ['wStore', 'wBrand', 'wDial', 'wYear', 'wStatus']) {
+for (const id of ['wStore', 'wBrand', 'wSeries', 'wDial', 'wYear', 'wStatus']) {
   $(id).addEventListener('change', async () => {
     await syncWatchListFilters();
     loadWatches(1);
