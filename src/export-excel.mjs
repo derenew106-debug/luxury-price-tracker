@@ -3,6 +3,37 @@ import path from 'node:path';
 import { getDb, DATA_DIR } from './db.mjs';
 import { getTaipeiDate } from './utils.mjs';
 
+const HERMES_MODERN_STAMP_YEAR = {
+  T: 2015, X: 2016, A: 2017, C: 2018, D: 2019, Y: 2020,
+  Z: 2021, U: 2022, B: 2023, W: 2024, K: 2025, G: 2026,
+};
+
+function formatHermesStamp(stamp, brand) {
+  if (!stamp) return '';
+  if (brand && brand !== 'HERMES') return stamp;
+  const s = String(stamp).trim();
+  const existYear = s.match(/([□○]?\s*[A-Z])\s*刻印?[^\d]*((?:19|20)\d{2})\s*年/i);
+  if (existYear) return `${existYear[1].replace(/\s+/g, '').toUpperCase()}刻 (${existYear[2]}年)`;
+  const sq = s.match(/□\s*([A-R])/i);
+  if (sq) {
+    const ch = sq[1].toUpperCase();
+    return `□${ch}刻 (${1997 + (ch.charCodeAt(0) - 65)}年)`;
+  }
+  const ci = s.match(/○\s*([A-Z])/i);
+  if (ci) {
+    const ch = ci[1].toUpperCase();
+    return `○${ch}刻 (${1971 + (ch.charCodeAt(0) - 65)}年)`;
+  }
+  const plain = s.match(/^([A-Z])\s*刻印?$/i);
+  if (plain) {
+    const ch = plain[1].toUpperCase();
+    if (HERMES_MODERN_STAMP_YEAR[ch]) return `${ch}刻 (${HERMES_MODERN_STAMP_YEAR[ch]}年)`;
+    const code = ch.charCodeAt(0);
+    if (code >= 65 && code <= 82) return `□${ch}刻 (${1997 + (code - 65)}年)`;
+  }
+  return s;
+}
+
 function styleHeader(sheet) {
   const row = sheet.getRow(1);
   row.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
@@ -200,8 +231,9 @@ export async function buildExcelWorkbook() {
     .prepare(`SELECT * FROM items WHERE category = 'bag' ORDER BY brand, bag_model, bag_size, latest_price_twd ASC`)
     .all();
   for (const b of bags) {
-    if (b.status === 'active') bagActiveSheet.addRow(b);
-    else bagDelistedSheet.addRow(b);
+    const row = b.brand === 'HERMES' && b.stamp ? { ...b, stamp: formatHermesStamp(b.stamp, b.brand) } : b;
+    if (b.status === 'active') bagActiveSheet.addRow(row);
+    else bagDelistedSheet.addRow(row);
   }
   styleHeader(bagActiveSheet);
   styleHeader(bagDelistedSheet);

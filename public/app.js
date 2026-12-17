@@ -25,6 +25,37 @@ function fmtNative(price, currency, note) {
   return `${sym}${Number(price).toLocaleString('en-US')}`;
 }
 
+const HERMES_MODERN_STAMP_YEAR = {
+  T: 2015, X: 2016, A: 2017, C: 2018, D: 2019, Y: 2020,
+  Z: 2021, U: 2022, B: 2023, W: 2024, K: 2025, G: 2026,
+};
+
+function formatHermesStamp(stamp, brand) {
+  if (!stamp) return '';
+  if (brand && brand !== 'HERMES') return String(stamp);
+  const s = String(stamp).trim();
+  const existYear = s.match(/([□○]?\s*[A-Z])\s*刻印?[^\d]*((?:19|20)\d{2})\s*年/i);
+  if (existYear) return `${existYear[1].replace(/\s+/g, '').toUpperCase()}刻 (${existYear[2]}年)`;
+  const sq = s.match(/□\s*([A-R])/i);
+  if (sq) {
+    const ch = sq[1].toUpperCase();
+    return `□${ch}刻 (${1997 + (ch.charCodeAt(0) - 65)}年)`;
+  }
+  const ci = s.match(/○\s*([A-Z])/i);
+  if (ci) {
+    const ch = ci[1].toUpperCase();
+    return `○${ch}刻 (${1971 + (ch.charCodeAt(0) - 65)}年)`;
+  }
+  const plain = s.match(/^([A-Z])\s*刻印?$/i);
+  if (plain) {
+    const ch = plain[1].toUpperCase();
+    if (HERMES_MODERN_STAMP_YEAR[ch]) return `${ch}刻 (${HERMES_MODERN_STAMP_YEAR[ch]}年)`;
+    const code = ch.charCodeAt(0);
+    if (code >= 65 && code <= 82) return `□${ch}刻 (${1997 + (code - 65)}年)`;
+  }
+  return s;
+}
+
 function imgSrc(item) {
   if (item.local_image) return './' + item.local_image.replace(/^\/+/, '');
   if (item.image_url && !/loading_trans|spacer|NowPrinting/i.test(item.image_url)) return item.image_url;
@@ -76,31 +107,19 @@ async function loadTab(tab) {
   if (tab === 'gold') return loadGold();
   if (tab === 'msrp') return loadMsrp();
   if (tab === 'compare-watch') {
-    if (!loadedTabs.has('cw-filters')) {
-      await populateWatchFilters();
-      loadedTabs.add('cw-filters');
-    }
-    return loadCompareWatches();
+    await syncCompareWatchFilters();
+    return loadCompareWatches(selectedWatchModel);
   }
   if (tab === 'compare-bag') {
-    if (!loadedTabs.has('cb-filters')) {
-      await populateBagFilters();
-      loadedTabs.add('cb-filters');
-    }
-    return loadCompareBags();
+    await syncCompareBagFilters();
+    return loadCompareBags(selectedBagKey?.bagModel, selectedBagKey?.bagSize, selectedBagKey ? selectedBagKey.bagColor : null);
   }
   if (tab === 'watches') {
-    if (!loadedTabs.has('cw-filters')) {
-      await populateWatchFilters();
-      loadedTabs.add('cw-filters');
-    }
+    await syncWatchListFilters();
     return loadWatches(1);
   }
   if (tab === 'bags') {
-    if (!loadedTabs.has('cb-filters')) {
-      await populateBagFilters();
-      loadedTabs.add('cb-filters');
-    }
+    await syncBagListFilters();
     return loadBags(1);
   }
 }
@@ -252,36 +271,143 @@ async function loadGold() {
 }
 
 // ==================== 篩選下拉初始化 ====================
-function fillSelect(el, items, defaultLabel, isObj = false) {
+const BRAND_LABELS = {
+  ROLEX: 'ROLEX 勞力士',
+  'PATEK PHILIPPE': 'PATEK PHILIPPE 百達翡麗',
+  'AUDEMARS PIGUET': 'AUDEMARS PIGUET 愛彼',
+  HERMES: 'HERMES 愛馬仕',
+  CHANEL: 'CHANEL 香奈兒',
+};
+
+function fillSelect(el, items, defaultLabel, opts = {}) {
+  const prev = el.value || 'all';
+  const { isStore = false, labelFn = null } = opts;
+  const normalized = (items || []).map((x) => {
+    if (isStore) {
+      return { value: x.store_key, label: x.cnt != null ? `${x.store_name} (${x.cnt})` : x.store_name };
+    }
+    if (typeof x === 'object' && x !== null) {
+      const base = labelFn ? labelFn(x.value) : x.value;
+      return { value: x.value, label: x.cnt != null ? `${base} (${x.cnt})` : base };
+    }
+    const base = labelFn ? labelFn(x) : x;
+    return { value: x, label: base };
+  });
+
   el.innerHTML =
     `<option value="all">${defaultLabel}</option>` +
-    items
-      .map((x) =>
-        isObj
-          ? `<option value="${esc(x.store_key)}">${esc(x.store_name)}</option>`
-          : `<option value="${esc(x)}">${esc(x)}</option>`
-      )
-      .join('');
+    normalized.map((x) => `<option value="${esc(x.value)}">${esc(x.label)}</option>`).join('');
+
+  const stillValid = normalized.some((x) => String(x.value) === String(prev));
+  el.value = stillValid ? prev : 'all';
+  return el.value !== prev;
 }
 
-async function populateWatchFilters() {
-  const f = await api('/api/filters?category=watch');
-  fillSelect($('wStore'), f.stores, '全部 7 家錶店', true);
-  fillSelect($('wDial'), f.dials, '全部面盤');
-  fillSelect($('wYear'), f.years, '全部年份');
-  fillSelect($('cwDial'), f.dials, '全部面盤');
-  fillSelect($('cwYear'), f.years, '全部年份');
+async function syncCompareWatchFilters() {
+  const qs = new URLSearchParams({
+    category: 'watch',
+    mode: 'compare',
+    brand: $('cwBrand').value,
+    dial: $('cwDial').value,
+    year: $('cwYear').value,
+    status: $('cwStatus').value,
+  });
+  const f = await api(`/api/filters?${qs}`);
+  const resetDial = fillSelect($('cwDial'), f.dials, '全部面盤');
+  const resetYear = fillSelect($('cwYear'), f.years, '全部年份', { labelFn: (v) => `${v}年` });
+  if (resetDial || resetYear) {
+    const qs2 = new URLSearchParams({
+      category: 'watch',
+      mode: 'compare',
+      brand: $('cwBrand').value,
+      dial: $('cwDial').value,
+      year: $('cwYear').value,
+      status: $('cwStatus').value,
+    });
+    const f2 = await api(`/api/filters?${qs2}`);
+    fillSelect($('cwDial'), f2.dials, '全部面盤');
+    fillSelect($('cwYear'), f2.years, '全部年份', { labelFn: (v) => `${v}年` });
+  }
 }
 
-async function populateBagFilters() {
-  const f = await api('/api/filters?category=bag');
-  fillSelect($('bStore'), f.stores, '全部 6 家精品店', true);
-  fillSelect($('bModel'), f.bag_models, '全部款式');
-  fillSelect($('bSize'), f.bag_sizes, '全部尺寸');
-  fillSelect($('bColor'), f.colors, '全部色系');
-  fillSelect($('cbColor'), f.colors, '全部顏色');
-  fillSelect($('cbLeather'), f.leathers || [], '全部皮革');
-  fillSelect($('cbHardware'), f.hardwares || [], '全部五金');
+async function syncWatchListFilters() {
+  const fetchF = () =>
+    api(
+      `/api/filters?${new URLSearchParams({
+        category: 'watch',
+        store: $('wStore').value,
+        brand: $('wBrand').value,
+        dial: $('wDial').value,
+        year: $('wYear').value,
+        status: $('wStatus').value,
+      })}`
+    );
+  const f = await fetchF();
+  const r1 = fillSelect($('wStore'), f.stores, '全部錶店', { isStore: true });
+  const r2 = fillSelect($('wBrand'), f.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
+  const r3 = fillSelect($('wDial'), f.dials, '全部面盤');
+  const r4 = fillSelect($('wYear'), f.years, '全部年份', { labelFn: (v) => `${v}年` });
+  if (r1 || r2 || r3 || r4) {
+    const f2 = await fetchF();
+    fillSelect($('wStore'), f2.stores, '全部錶店', { isStore: true });
+    fillSelect($('wBrand'), f2.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
+    fillSelect($('wDial'), f2.dials, '全部面盤');
+    fillSelect($('wYear'), f2.years, '全部年份', { labelFn: (v) => `${v}年` });
+  }
+}
+
+async function syncCompareBagFilters() {
+  const fetchF = () =>
+    api(
+      `/api/filters?${new URLSearchParams({
+        category: 'bag',
+        mode: 'compare',
+        brand: $('cbBrand').value,
+        color_norm: $('cbColor').value,
+        leather: $('cbLeather').value,
+        hardware: $('cbHardware').value,
+        status: $('cbStatus').value,
+      })}`
+    );
+  const f = await fetchF();
+  const r1 = fillSelect($('cbColor'), f.colors, '全部顏色');
+  const r2 = fillSelect($('cbLeather'), f.leathers || [], '全部皮革');
+  const r3 = fillSelect($('cbHardware'), f.hardwares || [], '全部五金');
+  if (r1 || r2 || r3) {
+    const f2 = await fetchF();
+    fillSelect($('cbColor'), f2.colors, '全部顏色');
+    fillSelect($('cbLeather'), f2.leathers || [], '全部皮革');
+    fillSelect($('cbHardware'), f2.hardwares || [], '全部五金');
+  }
+}
+
+async function syncBagListFilters() {
+  const fetchF = () =>
+    api(
+      `/api/filters?${new URLSearchParams({
+        category: 'bag',
+        store: $('bStore').value,
+        brand: $('bBrand').value,
+        bag_model: $('bModel').value,
+        bag_size: $('bSize').value,
+        color_norm: $('bColor').value,
+        status: $('bStatus').value,
+      })}`
+    );
+  const f = await fetchF();
+  const r1 = fillSelect($('bStore'), f.stores, '全部精品店', { isStore: true });
+  const r2 = fillSelect($('bBrand'), f.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
+  const r3 = fillSelect($('bModel'), f.bag_models, '全部款式');
+  const r4 = fillSelect($('bSize'), f.bag_sizes, '全部尺寸');
+  const r5 = fillSelect($('bColor'), f.colors, '全部色系');
+  if (r1 || r2 || r3 || r4 || r5) {
+    const f2 = await fetchF();
+    fillSelect($('bStore'), f2.stores, '全部精品店', { isStore: true });
+    fillSelect($('bBrand'), f2.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
+    fillSelect($('bModel'), f2.bag_models, '全部款式');
+    fillSelect($('bSize'), f2.bag_sizes, '全部尺寸');
+    fillSelect($('bColor'), f2.colors, '全部色系');
+  }
 }
 
 // ==================== 2.5 新錶公價基準 (Horoguides) ====================
@@ -361,10 +487,10 @@ async function loadMsrp() {
 window.jumpToWatchCompare = async function (modelBase) {
   document.querySelectorAll('#mainTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'compare-watch'));
   document.querySelectorAll('main .section').forEach((s) => s.classList.toggle('active', s.id === 'sec-compare-watch'));
-  if (!loadedTabs.has('cw-filters')) {
-    await populateWatchFilters();
-    loadedTabs.add('cw-filters');
-  }
+  $('cwBrand').value = 'all';
+  $('cwDial').value = 'all';
+  $('cwYear').value = 'all';
+  await syncCompareWatchFilters();
   await loadCompareWatches(modelBase);
 };
 
@@ -505,6 +631,12 @@ window.loadCompareWatches = loadCompareWatches;
 $('cwBtn').addEventListener('click', () => loadCompareWatches(selectedWatchModel));
 $('cwBackBtn').addEventListener('click', () => loadCompareWatches(null));
 $('cwSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCompareWatches(null); });
+for (const id of ['cwBrand', 'cwDial', 'cwYear', 'cwStatus']) {
+  $(id).addEventListener('change', async () => {
+    await syncCompareWatchFilters();
+    loadCompareWatches(id === 'cwBrand' ? null : selectedWatchModel);
+  });
+}
 
 // ==================== 4. 精品包跨店橫向對比 ====================
 let selectedBagKey = null;
@@ -640,7 +772,7 @@ async function loadCompareBags(bagModel = null, bagSize = null, bagColor = null)
                             ${it.color_norm ? `<span class="tag tag-blue">${esc(it.color_norm)}</span>` : ''}
                             ${it.leather ? `<span class="tag tag-muted">${esc(it.leather)}</span>` : ''}
                             ${it.hardware ? `<span class="tag tag-gold">${esc(it.hardware)}</span>` : ''}
-                            ${it.stamp ? `<span class="tag tag-muted">${esc(it.stamp)}</span>` : ''}
+                            ${it.stamp ? `<span class="tag tag-muted">${esc(formatHermesStamp(it.stamp, it.brand))}</span>` : ''}
                             ${it.condition ? `<span class="tag tag-muted">${esc(it.condition)}</span>` : ''}
                           </div>
                           <div style="color:var(--muted); font-size:11px;">原色：${esc(it.color || '-')} ｜ 貨號：${esc(it.serial_no || it.external_id)}</div>
@@ -680,9 +812,18 @@ $('cbBtn').addEventListener('click', () =>
   loadCompareBags(selectedBagKey?.bagModel, selectedBagKey?.bagSize, selectedBagKey ? selectedBagKey.bagColor : null)
 );
 $('cbSplitMode').addEventListener('change', () => loadCompareBags(null, null, null));
-$('cbBrand').addEventListener('change', () => loadCompareBags(null, null, null));
 $('cbBackBtn').addEventListener('click', () => loadCompareBags(null, null, null));
 $('cbSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCompareBags(null, null, null); });
+for (const id of ['cbBrand', 'cbColor', 'cbLeather', 'cbHardware', 'cbStatus']) {
+  $(id).addEventListener('change', async () => {
+    await syncCompareBagFilters();
+    loadCompareBags(
+      id === 'cbBrand' ? null : selectedBagKey?.bagModel,
+      id === 'cbBrand' ? null : selectedBagKey?.bagSize,
+      id === 'cbBrand' ? null : (selectedBagKey ? selectedBagKey.bagColor : null)
+    );
+  });
+}
 
 // ==================== 5. 手錶完整清單 ====================
 async function loadWatches(page = 1) {
@@ -740,6 +881,13 @@ async function loadWatches(page = 1) {
 }
 $('wSearchBtn').addEventListener('click', () => loadWatches(1));
 $('wQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadWatches(1); });
+for (const id of ['wStore', 'wBrand', 'wDial', 'wYear', 'wStatus']) {
+  $(id).addEventListener('change', async () => {
+    await syncWatchListFilters();
+    loadWatches(1);
+  });
+}
+$('wSort').addEventListener('change', () => loadWatches(1));
 
 // ==================== 6. 精品包完整清單 ====================
 async function loadBags(page = 1) {
@@ -780,7 +928,7 @@ async function loadBags(page = 1) {
             ${it.color_norm ? `<span class="tag tag-blue">${esc(it.color_norm)}</span>` : ''}
             ${it.leather ? `<span class="tag tag-muted">${esc(it.leather)}</span>` : ''}
             ${it.hardware ? `<span class="tag tag-gold">${esc(it.hardware)}</span>` : ''}
-            ${it.stamp ? `<span class="tag tag-muted">${esc(it.stamp)}</span>` : ''}
+            ${it.stamp ? `<span class="tag tag-muted">${esc(formatHermesStamp(it.stamp, it.brand))}</span>` : ''}
             ${it.condition ? `<span class="tag tag-muted">${esc(it.condition)}</span>` : ''}
           </div>
           <div class="card-price">
@@ -799,6 +947,13 @@ async function loadBags(page = 1) {
 }
 $('bSearchBtn').addEventListener('click', () => loadBags(1));
 $('bQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadBags(1); });
+for (const id of ['bStore', 'bBrand', 'bModel', 'bSize', 'bColor', 'bStatus']) {
+  $(id).addEventListener('change', async () => {
+    await syncBagListFilters();
+    loadBags(1);
+  });
+}
+$('bSort').addEventListener('change', () => loadBags(1));
 
 function renderPager(el, cur, totalPages, fn) {
   if (totalPages <= 1) { el.innerHTML = ''; return; }
@@ -868,7 +1023,7 @@ async function openItemModal(id) {
           ['原色描述', it.color],
           ['皮革/材質', it.leather],
           ['五金', it.hardware],
-          ['刻印/序號', it.stamp],
+          ['刻印 / 年份', it.brand === 'HERMES' && it.stamp ? formatHermesStamp(it.stamp, it.brand) : it.stamp],
           ['使用狀況', it.condition],
           ['配件狀況', it.accessories],
           ['店家貨號', it.serial_no],

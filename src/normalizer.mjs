@@ -164,18 +164,24 @@ export function extractWatchDial(text) {
 }
 
 export function extractWatchYear(text) {
-  const s = String(text || '');
-  // 優先抓「2025年保卡 / 2024保單 / (2026.9) / 2023年」
+  const maxYear = new Date().getFullYear();
+  // 先排除「延長保固至2028年 / 保固至2027/11月」等未來保固到期日，避免誤當出廠年份
+  const s = String(text || '').replace(/(?:延長)?保固(?:期)?(?:至|到)\s*20\d{2}(?:[年.\/]\d{1,2}月?)?/g, ' ');
+  const isValid = (y) => {
+    const n = Number(y);
+    return n >= 1950 && n <= maxYear;
+  };
   const m1 = s.match(/(20[0-2]\d|19[5-9]\d)\s*[年.\/]\s*(?:(\d{1,2})\s*月?)?\s*(?:保卡|保單|新式保卡|舊式保卡|購買|出廠|二手|全新)?/);
-  if (m1) {
-    // 確認附近有年份語境或是合理的單獨年份
+  if (m1 && isValid(m1[1])) {
     const fullCtx = s.match(/(?:保卡|保單|年份|出廠|二手|全新|西元)?\s*(20[0-2]\d|19[5-9]\d)(?:\.(\d{1,2}))?\s*(?:年|保卡|保單|二手|全新)?/);
-    if (fullCtx) {
+    if (fullCtx && isValid(fullCtx[1])) {
       return fullCtx[2] ? `${fullCtx[1]}.${fullCtx[2]}` : fullCtx[1];
     }
+    return m1[1];
   }
-  const m2 = s.match(/\b(20[0-2]\d|19[6-9]\d)\b/);
-  return m2 ? m2[1] : null;
+  const matches = s.match(/\b(20[0-2]\d|19[6-9]\d)\b/g) || [];
+  const valid = matches.find(isValid);
+  return valid || null;
 }
 
 export function extractWatchCondition(text) {
@@ -490,7 +496,14 @@ export function parseBagMetadata(brand, title, specsText = '', explicit = {}) {
     bagModel = explicit.bag_model;
   }
 
-  const bagSize = explicit.bag_size || extractBagSize(resolvedBrand, bagModel, combined);
+  const rawExplicitSize = explicit.bag_size ? String(explicit.bag_size).trim() : '';
+  const isCleanExplicitSize =
+    rawExplicitSize &&
+    rawExplicitSize.length <= 12 &&
+    !/[ぁ-んァ-ヶ一-龥×xX]/.test(rawExplicitSize);
+  const bagSize = isCleanExplicitSize
+    ? rawExplicitSize
+    : extractBagSize(resolvedBrand, bagModel, `${title || ''} ${rawExplicitSize} ${specsText || ''}`);
   const rawColor = explicit.color || null;
   const colorNorm = normalizeBagColor(rawColor || combined);
   const color = rawColor || colorNorm;

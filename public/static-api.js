@@ -142,44 +142,93 @@
 
   async function handleFilters(p) {
     const cat = p.get('category') || 'watch';
+    const mode = p.get('mode') || 'list';
+    const status = p.get('status') || 'all';
+    const store = p.get('store') || 'all';
+    const brand = p.get('brand') || 'all';
+    const dial = p.get('dial') || 'all';
+    const year = p.get('year') || 'all';
+    const bagModel = p.get('bag_model') || 'all';
+    const bagSize = p.get('bag_size') || 'all';
+    const colorNorm = p.get('color_norm') || 'all';
+    const leather = p.get('leather') || 'all';
+    const hardware = p.get('hardware') || 'all';
+
     const rows = await loadJson(cat === 'watch' ? 'watches.json' : 'bags.json');
-    const storeMap = new Map();
-    const sets = {};
-    const cols = cat === 'watch'
-      ? ['brand', 'series', 'dial', 'watch_year', 'model_base']
-      : ['brand', 'bag_model', 'bag_size', 'color_norm', 'leather', 'hardware'];
-    for (const c of cols) sets[c] = new Set();
 
-    for (const r of rows) {
-      storeMap.set(r.store_key, r.store_name);
-      for (const c of cols) {
-        if (r[c]) sets[c].add(r[c]);
+    const matches = (r, omit) => {
+      if (mode === 'compare') {
+        if (cat === 'watch' && !r.model_base) return false;
+        if (cat !== 'watch' && !r.bag_model) return false;
       }
-    }
+      if (status && status !== 'all') {
+        if (status === 'gone') {
+          if (r.status !== 'delisted' && r.status !== 'sold') return false;
+        } else if (r.status !== status) return false;
+      }
+      if (!omit.has('store') && store !== 'all' && r.store_key !== store) return false;
+      if (!omit.has('brand') && brand !== 'all' && r.brand !== brand) return false;
+      if (cat === 'watch') {
+        if (!omit.has('dial') && dial !== 'all' && r.dial !== dial) return false;
+        if (!omit.has('year') && year !== 'all' && r.watch_year !== year) return false;
+      } else {
+        if (!omit.has('bag_model') && bagModel !== 'all' && r.bag_model !== bagModel) return false;
+        if (!omit.has('bag_size') && bagSize !== 'all' && r.bag_size !== bagSize) return false;
+        if (!omit.has('color_norm') && colorNorm !== 'all' && r.color_norm !== colorNorm) return false;
+        if (!omit.has('leather') && leather !== 'all' && r.leather !== leather) return false;
+        if (!omit.has('hardware') && hardware !== 'all' && r.hardware !== hardware) return false;
+      }
+      return true;
+    };
 
-    const stores = [...storeMap.entries()]
-      .map(([store_key, store_name]) => ({ store_key, store_name }))
-      .sort((a, b) => a.store_name.localeCompare(b.store_name, 'zh-Hant'));
-    const sorted = (c) => [...sets[c]].sort((a, b) => String(a).localeCompare(String(b), 'zh-Hant'));
+    const facet = (col, omitKeys = [], orderDesc = false) => {
+      const omit = new Set(omitKeys);
+      const counts = new Map();
+      for (const r of rows) {
+        if (!matches(r, omit)) continue;
+        const v = r[col];
+        if (!v) continue;
+        counts.set(v, (counts.get(v) || 0) + 1);
+      }
+      return [...counts.entries()]
+        .map(([value, cnt]) => ({ value, cnt }))
+        .sort((a, b) =>
+          orderDesc
+            ? String(b.value).localeCompare(String(a.value), 'zh-Hant')
+            : (b.cnt - a.cnt) || String(a.value).localeCompare(String(b.value), 'zh-Hant')
+        );
+    };
+
+    const storeCounts = new Map();
+    const storeNames = new Map();
+    const omitStore = new Set(['store']);
+    for (const r of rows) {
+      if (!matches(r, omitStore)) continue;
+      storeCounts.set(r.store_key, (storeCounts.get(r.store_key) || 0) + 1);
+      storeNames.set(r.store_key, r.store_name);
+    }
+    const stores = [...storeCounts.entries()]
+      .map(([store_key, cnt]) => ({ store_key, store_name: storeNames.get(store_key), cnt }))
+      .sort((a, b) => (b.cnt - a.cnt) || a.store_name.localeCompare(b.store_name, 'zh-Hant'));
 
     if (cat === 'watch') {
       return {
         stores,
-        brands: sorted('brand'),
-        series: sorted('series'),
-        dials: sorted('dial'),
-        years: sorted('watch_year').reverse(),
-        models: sorted('model_base'),
+        brands: facet('brand', ['brand', 'dial', 'year']),
+        series: facet('series', ['series']),
+        dials: facet('dial', ['dial']),
+        years: facet('watch_year', ['year'], true),
+        models: facet('model_base', ['model_base']),
       };
     }
     return {
       stores,
-      brands: sorted('brand'),
-      bag_models: sorted('bag_model'),
-      bag_sizes: sorted('bag_size'),
-      colors: sorted('color_norm'),
-      leathers: sorted('leather'),
-      hardwares: sorted('hardware'),
+      brands: facet('brand', ['brand', 'bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
+      bag_models: facet('bag_model', ['bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
+      bag_sizes: facet('bag_size', ['bag_size']),
+      colors: facet('color_norm', ['color_norm']),
+      leathers: facet('leather', ['leather']),
+      hardwares: facet('hardware', ['hardware']),
     };
   }
 

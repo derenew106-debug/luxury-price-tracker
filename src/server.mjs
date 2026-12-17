@@ -312,35 +312,91 @@ function handleGold() {
 
 function handleFilters(url) {
   const db = getDb();
-  const cat = url.searchParams.get('category') || 'watch';
-  const distinct = (col) =>
-    db
-      .prepare(`SELECT DISTINCT ${col} as v FROM items WHERE category = ? AND ${col} IS NOT NULL AND ${col} != '' ORDER BY ${col}`)
-      .all(cat)
-      .map((r) => r.v);
+  const p = url.searchParams;
+  const cat = p.get('category') || 'watch';
+  const mode = p.get('mode') || 'list';
+  const status = p.get('status') || 'all';
+  const store = p.get('store') || 'all';
+  const brand = p.get('brand') || 'all';
 
+  const buildWhere = (omit = new Set()) => {
+    const where = ['category = ?'];
+    const args = [cat];
+    if (mode === 'compare') {
+      if (cat === 'watch') where.push(`model_base IS NOT NULL AND model_base != ''`);
+      else where.push(`bag_model IS NOT NULL AND bag_model != ''`);
+    }
+    if (status && status !== 'all') {
+      if (status === 'gone') where.push(`status IN ('delisted', 'sold')`);
+      else {
+        where.push('status = ?');
+        args.push(status);
+      }
+    }
+    const addEq = (key, col, val) => {
+      if (!omit.has(key) && val && val !== 'all') {
+        where.push(`${col} = ?`);
+        args.push(val);
+      }
+    };
+    addEq('store', 'store_key', store);
+    addEq('brand', 'brand', brand);
+
+    if (cat === 'watch') {
+      addEq('dial', 'dial', p.get('dial'));
+      addEq('year', 'watch_year', p.get('year'));
+    } else {
+      addEq('bag_model', 'bag_model', p.get('bag_model'));
+      addEq('bag_size', 'bag_size', p.get('bag_size'));
+      addEq('color_norm', 'color_norm', p.get('color_norm'));
+      addEq('leather', 'leather', p.get('leather'));
+      addEq('hardware', 'hardware', p.get('hardware'));
+    }
+    return { sql: where.join(' AND '), args };
+  };
+
+  const facet = (col, omitKeys = [], orderDesc = false) => {
+    const { sql, args } = buildWhere(new Set(omitKeys));
+    return db
+      .prepare(`
+        SELECT ${col} as value, COUNT(*) as cnt
+        FROM items
+        WHERE ${sql} AND ${col} IS NOT NULL AND ${col} != ''
+        GROUP BY ${col}
+        ORDER BY ${orderDesc ? `${col} DESC` : `cnt DESC, ${col} ASC`}
+      `)
+      .all(...args);
+  };
+
+  const storesWhere = buildWhere(new Set(['store']));
   const stores = db
-    .prepare(`SELECT DISTINCT store_key, store_name FROM items WHERE category = ? ORDER BY store_name`)
-    .all(cat);
+    .prepare(`
+      SELECT store_key, store_name, COUNT(*) as cnt
+      FROM items
+      WHERE ${storesWhere.sql}
+      GROUP BY store_key, store_name
+      ORDER BY cnt DESC, store_name ASC
+    `)
+    .all(...storesWhere.args);
 
   if (cat === 'watch') {
     return {
       stores,
-      brands: distinct('brand'),
-      series: distinct('series'),
-      dials: distinct('dial'),
-      years: distinct('watch_year').reverse(),
-      models: distinct('model_base'),
+      brands: facet('brand', ['brand', 'dial', 'year']),
+      series: facet('series', ['series']),
+      dials: facet('dial', ['dial']),
+      years: facet('watch_year', ['year'], true),
+      models: facet('model_base', ['model_base']),
     };
   }
   return {
     stores,
-    brands: distinct('brand'),
-    bag_models: distinct('bag_model'),
-    bag_sizes: distinct('bag_size'),
-    colors: distinct('color_norm'),
-    leathers: distinct('leather'),
-    hardwares: distinct('hardware'),
+    brands: facet('brand', ['brand', 'bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
+    bag_models: facet('bag_model', ['bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
+    bag_sizes: facet('bag_size', ['bag_size']),
+    colors: facet('color_norm', ['color_norm']),
+    leathers: facet('leather', ['leather']),
+    hardwares: facet('hardware', ['hardware']),
   };
 }
 
