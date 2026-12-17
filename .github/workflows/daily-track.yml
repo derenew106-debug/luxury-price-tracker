@@ -1,0 +1,83 @@
+name: 每日中午12點自動價格追蹤
+
+on:
+  schedule:
+    # 台灣時間 (UTC+8) 每天中午 12:00 = UTC 04:00
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: '僅執行特定分類（留空表示全部：gold / msrp / watch / bag）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-price-track
+  cancel-in-progress: false
+
+jobs:
+  daily-crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: 檢出倉庫
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 安裝 Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: 安裝相依套件
+        run: npm install
+
+      - name: 執行每日 16 站價格追蹤與下架偵測
+        env:
+          TZ: Asia/Taipei
+          MAX_NEW_DETAILS: '250'
+          MAX_NEW_IMAGES: '400'
+          BRANDOFF_JP_MAX_PAGES: '45'
+          KOMEHYO_MAX_PAGES: '45'
+        run: |
+          if [ -n "${{ github.event.inputs.only }}" ]; then
+            node src/crawl.mjs --only=${{ github.event.inputs.only }}
+          else
+            node src/crawl.mjs
+          fi
+
+      - name: 確保 SQLite WAL 完整合併回主檔
+        run: node -e "import('./src/db.mjs').then(({ getDb }) => { const db = getDb(); db.exec('PRAGMA wal_checkpoint(TRUNCATE);'); db.close(); });"
+
+      - name: 匯出每日 Excel 報表
+        env:
+          TZ: Asia/Taipei
+        run: node src/export-excel.mjs
+
+      - name: 上傳每日 Excel 報表供手機/電腦下載（保留 30 天）
+        uses: actions/upload-artifact@v4
+        with:
+          name: price-report-${{ github.run_id }}
+          path: data/價格追蹤報表_*.xlsx
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: 提交最新價格資料庫與商品縮圖
+        run: |
+          git config user.name "Price Tracker Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/tracker.sqlite data/images/
+          if git diff --cached --quiet; then
+            echo "今日無資料異動，略過提交"
+          else
+            TODAY=$(TZ=Asia/Taipei date +%Y-%m-%d)
+            git commit -m "chore(data): 每日價格追蹤更新 ${TODAY}"
+            git pull --rebase origin main || true
+            git push
+          fi

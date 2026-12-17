@@ -1,0 +1,23 @@
+{
+  "name": "luxury-price-tracker",
+  "version": "1.0.0",
+  "description": "每日自動追蹤黃金、名錶（PP/AP/Rolex）、精品包（Hermès/Chanel）價格、下架紀錄與跨店橫向對比系統",
+  "type": "module",
+  "scripts": {
+    "crawl": "node src/crawl.mjs",
+    "crawl:gold": "node src/crawl.mjs --only=gold",
+    "crawl:msrp": "node src/crawl.mjs --only=msrp",
+    "crawl:watch": "node src/crawl.mjs --only=watch",
+    "crawl:bag": "node src/crawl.mjs --only=bag",
+    "serve": "node src/server.mjs",
+    "export": "node src/export-excel.mjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "exceljs": "^4.4.0",
+    "sharp": "^0.33.5"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黃金・名錶・精品包 每日價格追蹤與跨店橫向對比系統</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --gold: #eab308;
+      --gold-soft: rgba(234, 179, 8, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.15);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.15);
+      --blue: #38bdf8;
+      --blue-soft: rgba(56, 189, 248, 0.15);
+      --purple: #a78bfa;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand-title {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 18px; font-weight: 700; letter-spacing: 0.4px;
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, #f59e0b, #eab308);
+      color: #0f172a; font-weight: 800; font-size: 12px;
+      padding: 3px 8px; border-radius: 6px;
+    }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      background: var(--surface2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 14px; font-size: 13px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.15s;
+    }
+    .btn:hover { background: #334155; border-color: #475569; }
+    .btn-gold { background: var(--gold); color: #0f172a; border-color: var(--gold); }
+    .btn-gold:hover { background: #facc15; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    nav.tabs {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex; gap: 4px; overflow-x: auto;
+    }
+    nav.tabs button {
+      background: transparent; border: none; color: var(--muted);
+      padding: 12px 16px; font-size: 14px; font-weight: 600;
+      cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
+      transition: all 0.15s;
+    }
+    nav.tabs button:hover { color: var(--text); }
+    nav.tabs button.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+    main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 60px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi .value { font-size: 26px; font-weight: 700; color: var(--text); }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; margin-bottom: 20px;
+    }
+    .panel h2 {
+      margin: 0 0 14px; font-size: 16px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+
+    .filters {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 18px;
+    }
+    .filters input, .filters select {
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; font-size: 13px; min-width: 120px;
+    }
+    .filters input[type="search"] { min-width: 220px; flex: 1; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 10px 12px; text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); white-space: nowrap; }
+    tr:hover td { background: rgba(255,255,255,0.025); }
+    .table-wrap { overflow-x: auto; }
+
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; white-space: nowrap;
+    }
+    .tag-active { background: var(--green-soft); color: var(--green); }
+    .tag-delisted, .tag-sold { background: var(--red-soft); color: var(--red); }
+    .tag-gold { background: var(--gold-soft); color: var(--gold); }
+    .tag-blue { background: var(--blue-soft); color: var(--blue); }
+    .tag-muted { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+
+    /* 商品卡片網格 */
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      display: flex; flex-direction: column; cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .card-img-wrap {
+      position: relative; width: 100%; height: 210px; background: #0b1220;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .card-img-wrap .store-pill {
+      position: absolute; top: 8px; left: 8px;
+      background: rgba(15,23,42,0.85); color: #fff;
+      padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+    }
+    .card-img-wrap .status-pill {
+      position: absolute; top: 8px; right: 8px;
+    }
+    .card-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .card-brand { font-size: 11px; color: var(--gold); font-weight: 700; letter-spacing: 0.5px; }
+    .card-title {
+      font-size: 13px; font-weight: 600; color: var(--text);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .card-specs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .card-price {
+      margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(51,65,85,0.6);
+      display: flex; align-items: baseline; justify-content: space-between;
+    }
+    .price-main { font-size: 17px; font-weight: 800; color: #fde047; }
+    .price-sub { font-size: 11px; color: var(--muted); }
+
+    /* 橫向比價矩陣 */
+    .compare-summary-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .compare-group-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; cursor: pointer;
+      display: flex; gap: 12px; align-items: center;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .compare-group-card:hover { border-color: var(--gold); background: var(--surface2); }
+    .compare-group-card img {
+      width: 74px; height: 74px; object-fit: cover; border-radius: 8px; background: #0b1220; flex-shrink: 0;
+    }
+    .compare-matrix {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px; margin-top: 16px;
+    }
+    .store-column {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column;
+    }
+    .store-column-head {
+      background: var(--surface2); padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .store-column-body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .mini-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; display: flex; gap: 10px; cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .mini-item:hover { border-color: var(--gold); }
+    .mini-item img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+    .mini-item-info { flex: 1; min-width: 0; font-size: 12px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; max-width: 880px; width: 100%;
+      max-height: 90vh; overflow-y: auto; padding: 22px;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
+    }
+    .modal-grid { display: grid; grid-template-columns: 260px 1fr; gap: 20px; }
+    @media (max-width: 720px) { .modal-grid { grid-template-columns: 1fr; } }
+    .modal-img { width: 100%; border-radius: 10px; background: #0b1220; object-fit: cover; max-height: 300px; }
+    .spec-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px; font-size: 13px; }
+    .spec-row { border-bottom: 1px dashed rgba(51,65,85,0.6); padding: 4px 0; }
+    .spec-k { color: var(--muted); font-size: 11px; }
+    .spec-v { color: var(--text); font-weight: 600; }
+
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 22px; }
+    .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 200;
+      background: #0f172a; border: 1px solid var(--gold); color: var(--text);
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-title">
+      <span class="brand-badge">DAILY 12:00</span>
+      <span>黃金・名錶・精品包 價格追蹤與跨店橫向對比</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="btnSync">🔄 同步最新雲端資料</button>
+      <a class="btn btn-gold" href="/api/export/excel" download>📥 匯出 Excel (.xlsx)</a>
+    </div>
+  </header>
+
+  <nav class="tabs" id="mainTabs">
+    <button data-tab="overview" class="active">📊 總覽與異動</button>
+    <button data-tab="gold">🥇 黃金對比 (展寬 vs 詮美)</button>
+    <button data-tab="msrp">🏷️ 新錶公價基準 (Horoguides)</button>
+    <button data-tab="compare-watch">⌚ 手錶跨店橫向對比</button>
+    <button data-tab="compare-bag">👜 精品包跨店橫向對比</button>
+    <button data-tab="watches">📋 手錶完整清單</button>
+    <button data-tab="bags">📋 精品包完整清單</button>
+  </nav>
+
+  <main>
+    <!-- 1. 總覽 -->
+    <section id="sec-overview" class="section active">
+      <div class="kpi-grid" id="overviewKpis"></div>
+      <div class="panel">
+        <h2>
+          <span>各店家追蹤狀態與庫存統計</span>
+          <span class="tag tag-muted" id="ratesBadge">匯率載入中...</span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>分類</th><th>店家</th><th>目前在架</th><th>已下架/售出</th><th>累計追蹤</th><th>最近抓取狀態</th><th>最後執行時間</th>
+              </tr>
+            </thead>
+            <tbody id="storeStatsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>
+          <span>最新商品異動（新上架 / 調價 / 下架）</span>
+          <select id="eventTypeFilter" class="btn btn-sm">
+            <option value="all">全部異動</option>
+            <option value="delisted">僅看下架</option>
+            <option value="price_drop">僅看降價</option>
+            <option value="price_up">僅看漲價</option>
+            <option value="new">僅看新上架</option>
+          </select>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>日期</th><th>事件</th><th>店家</th><th>品牌</th><th>貨號</th><th>商品</th><th>變動內容</th></tr>
+            </thead>
+            <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 黃金 -->
+    <section id="sec-gold" class="section">
+      <div class="panel">
+        <h2>
+          <span>黃金牌價橫向對比（展寬 vs 詮美）</span>
+          <span class="tag tag-gold" id="goldDateBadge">-</span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>品項</th><th>單位</th>
+                <th>展寬 賣出</th><th>展寬 回收</th>
+                <th>詮美 賣出</th><th>詮美 回收</th>
+                <th>賣出價差 (展寬-詮美)</th><th>回收價差 (展寬-詮美)</th>
+              </tr>
+            </thead>
+            <tbody id="goldCompareBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>黃金歷史走勢圖（每台錢 / 新台幣）</h2>
+        <div style="height: 320px; position: relative;">
+          <canvas id="goldChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.5 Horoguides 新錶公價基準線 -->
+    <section id="sec-msrp" class="section">
+      <div class="filters">
+        <select id="msrpBrand">
+          <option value="all">全部品牌 (PP/AP/Rolex)</option>
+          <option value="ROLEX">ROLEX 勞力士</option>
+          <option value="PATEK PHILIPPE">PATEK PHILIPPE 百達翡麗</option>
+          <option value="AUDEMARS PIGUET">AUDEMARS PIGUET 愛彼</option>
+        </select>
+        <select id="msrpMarket">
+          <option value="matched">僅看有二手現貨可比價的型號</option>
+          <option value="all">全部 Horoguides 新錶公價</option>
+        </select>
+        <select id="msrpDisc">
+          <option value="all">現行款 + 已停產</option>
+          <option value="active">僅看現行款</option>
+          <option value="discontinued">僅看已停產</option>
+        </select>
+        <select id="msrpSort">
+          <option value="stores_desc">在架店家數：多 → 少</option>
+          <option value="premium_desc">超定價溢價率：高 → 低</option>
+          <option value="premium_asc">低於公價折價率：低 → 高</option>
+          <option value="msrp_desc">原廠公價：高 → 低</option>
+          <option value="msrp_asc">原廠公價：低 → 高</option>
+        </select>
+        <input type="search" id="msrpSearch" placeholder="搜尋型號或系列（例：126500LN、15510ST、5711、Daytona）..." />
+        <button class="btn btn-gold" id="msrpBtn">查詢公價對照</button>
+      </div>
+      <div class="panel">
+        <h2>
+          <span>新錶原廠公價（Horoguides）vs 二手市場行情對照</span>
+          <span class="tag tag-blue" id="msrpSummaryBadge">-</span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>品牌 / 型號</th>
+                <th>系列 / 狀態</th>
+                <th>原廠公價 (Horoguides)</th>
+                <th>公價基準月</th>
+                <th>二手在架</th>
+                <th>二手最低價</th>
+                <th>二手均價</th>
+                <th>均價 vs 公價 (溢/折價)</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="msrpTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel" id="msrpEventsPanel" style="display:none;">
+        <h2>原廠公價異動歷史紀錄（Horoguides 調價／停產）</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>日期</th><th>品牌</th><th>型號</th><th>原公價</th><th>新公價</th><th>說明</th></tr></thead>
+            <tbody id="msrpEventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 手錶跨店橫向對比 -->
+    <section id="sec-compare-watch" class="section">
+      <div class="filters">
+        <select id="cwBrand">
+          <option value="all">全部品牌 (PP/AP/Rolex)</option>
+          <option value="ROLEX">ROLEX 勞力士</option>
+          <option value="PATEK PHILIPPE">PATEK PHILIPPE 百達翡麗</option>
+          <option value="AUDEMARS PIGUET">AUDEMARS PIGUET 愛彼</option>
+        </select>
+        <input type="search" id="cwSearch" placeholder="輸入型號或關鍵字（例：126610LN、15510ST、5711）..." />
+        <select id="cwDial"><option value="all">全部面盤</option></select>
+        <select id="cwYear"><option value="all">全部年份</option></select>
+        <select id="cwStatus">
+          <option value="active">僅看在架</option>
+          <option value="all">在架 + 已下架</option>
+          <option value="gone">僅看已下架</option>
+        </select>
+        <button class="btn btn-gold" id="cwBtn">橫向對比</button>
+        <button class="btn" id="cwBackBtn" style="display:none;">← 返回全部型號總覽</button>
+      </div>
+      <div id="cwContent"></div>
+    </section>
+
+    <!-- 4. 精品包跨店橫向對比 -->
+    <section id="sec-compare-bag" class="section">
+      <div class="filters">
+        <select id="cbBrand">
+          <option value="all">全部品牌 (Hermès / Chanel)</option>
+          <option value="HERMES">HERMES 愛馬仕</option>
+          <option value="CHANEL">CHANEL 香奈兒</option>
+        </select>
+        <select id="cbSplitMode">
+          <option value="bk">柏金/凱莉按「顏色×尺寸」拆出</option>
+          <option value="all">全部包款按「顏色×尺寸」拆出</option>
+          <option value="none">依「款式×尺寸」合併</option>
+        </select>
+        <input type="search" id="cbSearch" placeholder="輸入款式/尺寸/顏色（例：Birkin、Kelly、大象灰、金棕）..." />
+        <select id="cbColor"><option value="all">全部顏色</option></select>
+        <select id="cbLeather"><option value="all">全部皮革</option></select>
+        <select id="cbHardware"><option value="all">全部五金</option></select>
+        <select id="cbStatus">
+          <option value="active">僅看在架</option>
+          <option value="all">在架 + 已下架</option>
+          <option value="gone">僅看已下架</option>
+        </select>
+        <button class="btn btn-gold" id="cbBtn">橫向對比</button>
+        <button class="btn" id="cbBackBtn" style="display:none;">← 返回全部款式總覽</button>
+      </div>
+      <div id="cbContent"></div>
+    </section>
+
+    <!-- 5. 手錶完整清單 -->
+    <section id="sec-watches" class="section">
+      <div class="filters">
+        <select id="wStore"><option value="all">全部 7 家錶店</option></select>
+        <select id="wBrand">
+          <option value="all">全部品牌</option>
+          <option value="ROLEX">ROLEX 勞力士</option>
+          <option value="PATEK PHILIPPE">PATEK PHILIPPE 百達翡麗</option>
+          <option value="AUDEMARS PIGUET">AUDEMARS PIGUET 愛彼</option>
+        </select>
+        <select id="wDial"><option value="all">全部面盤</option></select>
+        <select id="wYear"><option value="all">全部年份</option></select>
+        <select id="wStatus">
+          <option value="active">在架中</option>
+          <option value="gone">已下架 / 售出</option>
+          <option value="all">全部狀態</option>
+        </select>
+        <select id="wSort">
+          <option value="newest">最新發現</option>
+          <option value="price_asc">價格：低 → 高</option>
+          <option value="price_desc">價格：高 → 低</option>
+          <option value="delisted">最近下架</option>
+        </select>
+        <input type="search" id="wQuery" placeholder="搜尋型號、面盤、序號、配件..." />
+        <button class="btn btn-gold" id="wSearchBtn">查詢</button>
+      </div>
+      <div id="wCount" style="font-size:13px; color:var(--muted); margin-bottom:12px;"></div>
+      <div class="cards-grid" id="wGrid"></div>
+      <div class="pagination" id="wPager"></div>
+    </section>
+
+    <!-- 6. 精品包完整清單 -->
+    <section id="sec-bags" class="section">
+      <div class="filters">
+        <select id="bStore"><option value="all">全部 6 家精品店</option></select>
+        <select id="bBrand">
+          <option value="all">全部品牌</option>
+          <option value="HERMES">HERMES 愛馬仕</option>
+          <option value="CHANEL">CHANEL 香奈兒</option>
+        </select>
+        <select id="bModel"><option value="all">全部款式</option></select>
+        <select id="bSize"><option value="all">全部尺寸</option></select>
+        <select id="bColor"><option value="all">全部色系</option></select>
+        <select id="bStatus">
+          <option value="active">在架中</option>
+          <option value="gone">已下架 / 售出</option>
+          <option value="all">全部狀態</option>
+        </select>
+        <select id="bSort">
+          <option value="newest">最新發現</option>
+          <option value="price_asc">台幣價：低 → 高</option>
+          <option value="price_desc">台幣價：高 → 低</option>
+          <option value="delisted">最近下架</option>
+        </select>
+        <input type="search" id="bQuery" placeholder="搜尋款式、顏色、皮革、貨號..." />
+        <button class="btn btn-gold" id="bSearchBtn">查詢</button>
+      </div>
+      <div id="bCount" style="font-size:13px; color:var(--muted); margin-bottom:12px;"></div>
+      <div class="cards-grid" id="bGrid"></div>
+      <div class="pagination" id="bPager"></div>
+    </section>
+  </main>
+
+  <!-- 商品明細與價格走勢彈窗 -->
+  <div class="modal-backdrop" id="itemModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div id="mMeta" style="font-size:12px; color:var(--gold); font-weight:700;"></div>
+          <h3 id="mTitle" style="margin:4px 0 0; font-size:17px;"></h3>
+        </div>
+        <button class="btn btn-sm" id="mClose">✕ 關閉</button>
+      </div>
+      <div class="modal-grid">
+        <div>
+          <img id="mImg" class="modal-img" src="" alt="" />
+          <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+            <div id="mPriceBox" style="background:var(--bg); padding:10px 12px; border-radius:8px; border:1px solid var(--border);"></div>
+            <a id="mLink" class="btn btn-gold" href="#" target="_blank" rel="noopener" style="justify-content:center;">前往原店家商品頁 ↗</a>
+          </div>
+        </div>
+        <div>
+          <div class="spec-grid" id="mSpecs"></div>
+          <h4 style="margin:18px 0 8px; font-size:14px;">每日價格走勢紀錄</h4>
+          <div style="height:190px; position:relative;"><canvas id="mChart"></canvas></div>
+          <div class="table-wrap" style="margin-top:10px; max-height:160px; overflow-y:auto;">
+            <table>
+              <thead><tr><th>日期</th><th>原幣價格</th><th>台幣換算</th><th>狀態</th></tr></thead>
+              <tbody id="mHistBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

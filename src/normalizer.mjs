@@ -1,0 +1,539 @@
+/**
+ * 商品品牌、型號、面盤、年份、配件、包款、顏色、尺寸、材質標準化解析器
+ * 目標：
+ *  1. 手錶精準區分型號、面盤、年份、配件、使用狀況
+ *  2. 精品包精準區分品牌、款式、尺寸、顏色（中/日/英對齊）、皮質、五金、刻印、品相
+ *  3. 產生跨店橫向對比用 compare_key
+ */
+
+export function normalizeWatchBrand(text) {
+  const s = String(text || '').toUpperCase();
+  if (/ROLEX|勞力士|ロレックス/.test(s)) return 'ROLEX';
+  if (/PATEK\s*PHILIPPE|百達翡麗|百逹翡麗|\bPP\b|パテック/.test(s)) return 'PATEK PHILIPPE';
+  if (/AUDEMARS\s*PIGUET|愛彼|\bAP\b|オーデマ/.test(s)) return 'AUDEMARS PIGUET';
+  return null;
+}
+
+export function normalizeBagBrand(text) {
+  const s = String(text || '').toUpperCase();
+  if (/HERM[EÈ]S|愛馬仕|爱马仕|エルメス/.test(s)) return 'HERMES';
+  if (/CHANEL|香奈兒|香奈儿|シャネル/.test(s)) return 'CHANEL';
+  return null;
+}
+
+// ======================= 手錶解析 =======================
+
+const WATCH_SERIES_RULES = [
+  // Rolex
+  [/SUBMARINER|水鬼|潛航者/i, 'Submariner'],
+  [/GMT[\s-]*MASTER|格林威治|百事圈|可樂圈|國米圈|蝙蝠俠|雪碧圈|沙士圈/i, 'GMT-Master II'],
+  [/DAYTONA|迪通拿|地通拿|宇宙計型/i, 'Daytona'],
+  [/DAY[\s-]*DATE|星期日曆|總統錶/i, 'Day-Date'],
+  [/DATEJUST|日誌型|日志型/i, 'Datejust'],
+  [/SKY[\s-]*DWELLER|天行者/i, 'Sky-Dweller'],
+  [/DEEPSEA|鬼王|深海使者/i, 'Deepsea'],
+  [/SEA[\s-]*DWELLER|海使/i, 'Sea-Dweller'],
+  [/YACHT[\s-]*MASTER|遊艇名仕|游艇/i, 'Yacht-Master'],
+  [/EXPLORER\s*II|探險家\s*二|探二/i, 'Explorer II'],
+  [/EXPLORER|探險家|探一/i, 'Explorer'],
+  [/OYSTER\s*PERPETUAL|蠔式恆動|蚝式恒动/i, 'Oyster Perpetual'],
+  [/AIR[\s-]*KING|空中霸王|空霸/i, 'Air-King'],
+  [/MILGAUSS|閃電針|綠玻璃/i, 'Milgauss'],
+  [/1908|CELLINI|切利尼/i, '1908 / Cellini'],
+  [/LAND[\s-]*DWELLER/i, 'Land-Dweller'],
+  // AP
+  [/ROYAL\s*OAK\s*OFFSHORE|皇家橡樹.*離岸|離岸型|ROO\b/i, 'Royal Oak Offshore'],
+  [/ROYAL\s*OAK\s*CONCEPT|皇家橡樹.*概念/i, 'Royal Oak Concept'],
+  [/ROYAL\s*OAK|皇家橡樹/i, 'Royal Oak'],
+  [/CODE\s*11\.?59/i, 'Code 11.59'],
+  [/MILLENARY|千禧/i, 'Millenary'],
+  [/JULES\s*AUDEMARS/i, 'Jules Audemars'],
+  // PP
+  [/NAUTILUS|金鷹|鸚鵡螺/i, 'Nautilus'],
+  [/AQUANAUT|海底探險家|手雷/i, 'Aquanaut'],
+  [/CUBITUS/i, 'Cubitus'],
+  [/CALATRAVA|卡拉卓華/i, 'Calatrava'],
+  [/TWENTY~?4/i, 'Twenty~4'],
+  [/GONDOLO/i, 'Gondolo'],
+  [/ELLIPSE/i, 'Golden Ellipse'],
+  [/GRAND\s*COMPLICATIONS|超級複雜|萬年曆|三問/i, 'Grand Complications'],
+  [/COMPLICATIONS|複雜功能|年曆|世界時間/i, 'Complications'],
+];
+
+const DIAL_RULES = [
+  [/隕石面|隕石盤|METEORITE/i, '隕石面'],
+  [/漸藍|D-BLUE|漸層藍/i, '漸藍面 (D-Blue)'],
+  [/冰藍|ICE\s*BLUE/i, '冰藍面'],
+  [/蒂芬妮|TIFFANY|松石藍|綠松石|TURQUOISE/i, '松石藍/蒂芬妮面'],
+  [/熊貓|PANDA/i, '熊貓面'],
+  [/溫布頓|WIMBLEDON|綠羅馬/i, '溫布頓灰面綠羅馬'],
+  [/慶典|CELEBRATION|氣泡面|彩色氣泡/i, '慶典氣泡面'],
+  [/糖果粉|CANDY\s*PINK|粉紅|粉色|PINK/i, '粉紅面'],
+  [/煙燻綠|漸層綠|OLIVE|橄欖綠/i, '煙燻/橄欖綠面'],
+  [/薄荷綠|MINT\s*GREEN/i, '薄荷綠面'],
+  [/棕櫚葉|PALM/i, '棕櫚葉面'],
+  [/坑紋藍|FLUTED.*BLUE/i, '坑紋藍面'],
+  [/滿天星|全鑽面|密鑲鑽|PAVE/i, '滿天星鑽面'],
+  [/珍珠母貝|貝殼面|MOP|MOTHER\s*OF\s*PEARL/i, '珍珠母貝面'],
+  [/鏤空|OPENWORKED|SKELETON/i, '鏤空面'],
+  [/巧克力|CHOCOLATE|咖啡面|棕面|棕色/i, '巧克力/棕面'],
+  [/香檳金|香檳面|CHAMPAGNE|金面|金色面/i, '香檳/金面'],
+  [/茄紫|紫面|紫色|PURPLE|AUBERGINE/i, '紫面'],
+  [/珊瑚紅|紅面|酒紅|RED|CHERRY/i, '紅面'],
+  [/黃面|黃色面|YELLOW/i, '黃面'],
+  [/銀白|銀面|銀色面|SILVER/i, '銀白面'],
+  [/白面|白色面|白色錶面|WHITE\s*DIAL|象牙白|蛋白石白/i, '白面'],
+  [/綠面|綠色面|綠色錶面|GREEN\s*DIAL/i, '綠面'],
+  [/灰面|灰色面|板岩灰|銠灰|煙燻灰|SLATE|RHODIUM|GREY|GRAY/i, '灰面'],
+  [/藍面|藍色面|藍色錶面|深藍|湛藍|海藍|亮藍|BLUE\s*DIAL/i, '藍面'],
+  [/黑面|黑色面|黑色錶面|亮黑|墨黑|BLACK\s*DIAL/i, '黑面'],
+  [/三文魚|鮭魚面|SALMON/i, '鮭魚面'],
+];
+
+export function extractWatchModel(brand, text) {
+  const s = String(text || '').replace(/\s+/g, ' ');
+  let modelRef = null;
+  let modelBase = null;
+
+  if (brand === 'AUDEMARS PIGUET') {
+    // 例：15510ST.OO.1320ST.10, 26240OR.OO.D315CR.01, 15550ST, 26420SO, 26715ST
+    const full = s.match(/\b(\d{5}[A-Z]{2}(?:\.[A-Z0-9]{2,6}){1,3})\b/i);
+    if (full) {
+      modelRef = full[1].toUpperCase();
+      modelBase = modelRef.split('.')[0];
+    } else {
+      const short = s.match(/\b(\d{5}[A-Z]{2}(?:-\d{2,4})?)\b/i);
+      if (short) {
+        modelRef = short[1].toUpperCase();
+        modelBase = modelRef.split('-')[0];
+      }
+    }
+  } else if (brand === 'PATEK PHILIPPE') {
+    // 例：5711/1A-010, 5712/1A-001, 7118/1A-001, 5167A-001, 5396G-011, 5270P-014, 5990/1A
+    const full = s.match(/\b(\d{4}(?:\/\d{1,3})?[A-Z]{0,2}(?:-\d{3})?)\b/i);
+    // 過濾掉單純年份如 2024, 2025, 1998 或 40mm
+    const allMatches = [...s.matchAll(/\b(\d{4}(?:\/\d{1,3}[A-Z]{0,2}|[A-Z]{1,2})(?:-\d{3})?)\b/gi)];
+    if (allMatches.length) {
+      modelRef = allMatches[0][1].toUpperCase();
+      modelBase = modelRef.replace(/-\d{3}$/, '');
+    } else if (full && !/^(19|20)\d{2}$/.test(full[1])) {
+      modelRef = full[1].toUpperCase();
+      modelBase = modelRef.replace(/-\d{3}$/, '');
+    }
+  } else if (brand === 'ROLEX') {
+    // 例：126610LN, 126718GRNR-0001, 124200-0009, 116505G, 16610LV, 5513, 1601, 326934, 228239, M126610LN-0001
+    const m = s.match(/\bM?(\d{4,6}[A-Z]{0,5}(?:-\d{4})?)\b/gi);
+    if (m) {
+      const candidate = m
+        .map((x) => x.replace(/^M(?=\d{5,6})/i, '').toUpperCase())
+        .find((x) => {
+          // 排除年份 (1950-2030)、純機芯 3235/3135/4130/3285/3255/9001/9002、價格片段、防水 100M/300M
+          if (/^(19|20)\d{2}$/.test(x)) return false;
+          if (/^(3135|3235|3255|3285|3230|4130|4131|9001|9002|2236|2232|3186|3187)$/.test(x)) return false;
+          if (/^\d{2,4}M$/i.test(x)) return false;
+          if (/^\d{4}$/.test(x) && !/^(16\d\d|18\d\d|55\d\d|62\d\d|65\d\d|10\d\d|14\d\d|15\d\d|17\d\d|50\d\d)$/.test(x)) return false;
+          // 勞力士現代型號多為 5-6 位數字開頭
+          return /^(1\d{4,5}|2\d{4,5}|3\d{4,5}|5\d{3,4}|6\d{3,4}|7\d{4}|8\d{4})/.test(x);
+        });
+      if (candidate) {
+        modelRef = candidate;
+        modelBase = candidate.replace(/-\d{4}$/, '');
+      }
+    }
+  }
+
+  return { modelRef, modelBase };
+}
+
+export function extractWatchDial(text) {
+  const s = String(text || '');
+  const parts = [];
+  for (const [re, label] of DIAL_RULES) {
+    if (re.test(s)) {
+      parts.push(label);
+      if (parts.length >= 2) break;
+    }
+  }
+  // 若有「鑲鑽時標 / 鑽標 / 羅馬時標 / 條釘」且主面盤還沒包含鑽字，可補充細節
+  if (/鑽石時標|鑽標|十鑽|八鑽|鑲鑽|包鑽/i.test(s) && !parts.some((p) => p.includes('鑽'))) {
+    parts.push('鑽標');
+  } else if (/羅馬/i.test(s) && !parts.some((p) => p.includes('羅馬'))) {
+    parts.push('羅馬');
+  }
+  return parts.length ? parts.join('·') : null;
+}
+
+export function extractWatchYear(text) {
+  const s = String(text || '');
+  // 優先抓「2025年保卡 / 2024保單 / (2026.9) / 2023年」
+  const m1 = s.match(/(20[0-2]\d|19[5-9]\d)\s*[年.\/]\s*(?:(\d{1,2})\s*月?)?\s*(?:保卡|保單|新式保卡|舊式保卡|購買|出廠|二手|全新)?/);
+  if (m1) {
+    // 確認附近有年份語境或是合理的單獨年份
+    const fullCtx = s.match(/(?:保卡|保單|年份|出廠|二手|全新|西元)?\s*(20[0-2]\d|19[5-9]\d)(?:\.(\d{1,2}))?\s*(?:年|保卡|保單|二手|全新)?/);
+    if (fullCtx) {
+      return fullCtx[2] ? `${fullCtx[1]}.${fullCtx[2]}` : fullCtx[1];
+    }
+  }
+  const m2 = s.match(/\b(20[0-2]\d|19[6-9]\d)\b/);
+  return m2 ? m2[1] : null;
+}
+
+export function extractWatchCondition(text) {
+  const s = String(text || '');
+  const mNew = s.match(/全新(?:未配戴|未使用|品)?|未使用(?:品|保存品)?|全新品/);
+  if (mNew) return mNew[0];
+  const mPct = s.match(/[89]\s*成\s*[0-9半]?\s*新|9[0-9]%\s*新|如新|近全新|極新|A\+美品|A美品|美品/);
+  if (mPct) return mPct[0].replace(/\s+/g, '');
+  if (/已貼膜/.test(s)) return '二手（已貼膜）';
+  if (/二手|中古/.test(s)) return '二手';
+  return null;
+}
+
+export function extractWatchAccessories(text) {
+  const s = String(text || '');
+  const tags = [];
+  if (/原廠盒單|盒單齊全|全套|大全套|full\s*set/i.test(s)) tags.push('原廠盒單齊全');
+  else {
+    if (/原廠盒|附盒|盒子[:：\s]*有/.test(s)) tags.push('附原廠盒');
+    if (/保卡|保單|證書|保證書|保單[:：\s]*有/.test(s)) tags.push('附保卡/保單');
+  }
+  if (/單錶|單表|無盒單|無保卡/.test(s)) tags.push('單錶/無盒單');
+  if (/貼膜/.test(s)) tags.push('已貼膜');
+  if (/多附|附.*錶帶|膠帶/.test(s)) tags.push('附額外錶帶');
+  return tags.length ? [...new Set(tags)].join('、') : null;
+}
+
+export function extractWatchCaseSize(text) {
+  const m = String(text || '').match(/\b(2[4-9]|3[0-9]|4[0-6](?:\.\d)?)\s*mm\b/i);
+  return m ? `${m[1]}mm` : null;
+}
+
+export function extractWatchMaterial(text) {
+  const s = String(text || '');
+  if (/鉑金|950鉑|PLATINUM|PT950/i.test(s)) return '鉑金';
+  if (/半金|金鋼|鋼金|ROLESOR/i.test(s)) return '半金';
+  if (/玫瑰金|永恒玫瑰金|永恆玫瑰金|ROSE\s*GOLD|EVEROSE/i.test(s)) return '玫瑰金';
+  if (/白金|白K金|WHITE\s*GOLD/i.test(s)) return '18K白金';
+  if (/18K黃金|全金|黃金|YELLOW\s*GOLD/i.test(s)) return '18K黃金';
+  if (/陶瓷|CERAMIC/i.test(s)) return '陶瓷';
+  if (/鈦金屬|鈦|TITANIUM/i.test(s)) return '鈦金屬';
+  if (/不鏽鋼|不銹鋼|精鋼|904L|STEEL|鋼帶|鋼殼/i.test(s)) return '不鏽鋼';
+  return null;
+}
+
+export function parseWatchMetadata(brand, title, specsText = '') {
+  const combined = `${title || ''} ${specsText || ''}`;
+  const resolvedBrand = brand || normalizeWatchBrand(combined) || 'UNKNOWN';
+  const { modelRef, modelBase } = extractWatchModel(resolvedBrand, combined);
+
+  let series = null;
+  for (const [re, name] of WATCH_SERIES_RULES) {
+    if (re.test(combined)) {
+      series = name;
+      break;
+    }
+  }
+
+  const dial = extractWatchDial(combined);
+  const watchYear = extractWatchYear(combined);
+  const condition = extractWatchCondition(combined);
+  const accessories = extractWatchAccessories(combined);
+  const caseSize = extractWatchCaseSize(combined);
+  const material = extractWatchMaterial(combined);
+  const compareKey = modelBase ? `${resolvedBrand}|${modelBase}` : `${resolvedBrand}|${series || 'OTHER'}`;
+
+  return {
+    brand: resolvedBrand,
+    model_ref: modelRef,
+    model_base: modelBase,
+    series,
+    dial,
+    watch_year: watchYear,
+    case_size: caseSize,
+    material,
+    condition,
+    accessories,
+    compare_key: compareKey,
+  };
+}
+
+// ======================= 精品包解析 =======================
+
+const HERMES_BAG_MODELS = [
+  [/MINI\s*KELLY\s*(?:II|2|二代)|ミニケリー\s*(?:2|II)?/i, 'Mini Kelly II'],
+  [/KELLY\s*POCHETTE|ケリー\s*ポシェット|ポシェット\s*ケリー/i, 'Kelly Pochette'],
+  [/KELLY\s*CUT|ケリー\s*カット/i, 'Kelly Cut'],
+  [/KELLY\s*DANSE|ケリー\s*ダンス/i, 'Kelly Danse'],
+  [/KELLY\s*TO\s*GO|ケリー\s*トゥーゴー/i, 'Kelly To Go'],
+  [/KELLY\s*ADO|ケリー\s*アド/i, 'Kelly Ado'],
+  [/KELLY\s*ELAN|ケリー\s*エラン/i, 'Kelly Elan'],
+  [/KELLY\s*DEPECHES|ケリー\s*デペッシュ/i, 'Kelly Depeches'],
+  [/KELLY|凱莉|凯莉|ケリー/i, 'Kelly'],
+  [/BIRKIN\s*POCHETTE|ポシェット\s*バーキン/i, 'Birkin Pochette'],
+  [/BIRKIN\s*CARGO|バーキン\s*カーゴ/i, 'Birkin Cargo'],
+  [/BIRKIN\s*SELLIER|外縫柏金/i, 'Birkin Sellier'],
+  [/BIRKIN|柏金|バーキン/i, 'Birkin'],
+  [/CONSTANCE\s*TO\s*GO|コンスタンス\s*トゥーゴー/i, 'Constance To Go'],
+  [/CONSTANCE\s*ELAN|コンスタンス\s*エラン/i, 'Constance Elan'],
+  [/CONSTANCE|康康|康斯坦|コンスタンス/i, 'Constance'],
+  [/PICOTIN|菜籃子|ピコタン/i, 'Picotin'],
+  [/MINI\s*LINDY|ミニリンディ/i, 'Mini Lindy'],
+  [/LINDY|琳迪|リンディ/i, 'Lindy'],
+  [/MINI\s*EVELYNE|エヴリン\s*(?:TPM|16|ミニ)/i, 'Mini Evelyne'],
+  [/EVELYNE|エヴリン|エブリン|伊芙琳/i, 'Evelyne'],
+  [/NEO\s*GARDEN|ネオガーデン|GARDEN\s*PARTY|花園派對|花園包|ガーデンパーティ/i, 'Garden Party'],
+  [/BOLIDE\s*1923|ボリード1923/i, 'Bolide 1923'],
+  [/BOLIDE|保齡球|ボリード/i, 'Bolide'],
+  [/HALZAN|アルザン/i, 'Halzan'],
+  [/HERBAG|エールバッグ/i, 'Herbag'],
+  [/ROULIS|豬鼻|ルリ/i, 'Roulis'],
+  [/24\/24|24\s*24|ヴァンキャトル/i, '24/24'],
+  [/GETA|ゲタ/i, 'Geta'],
+  [/IN[\s-]*THE[\s-]*LOOP|インザループ/i, 'In-the-Loop'],
+  [/JYPSIERE|ジプシエール/i, 'Jypsiere'],
+  [/DELLA\s*CAVALLERIA|デッラカヴァッレリア/i, 'Della Cavalleria'],
+  [/BRIDE[\s-]*A[\s-]*BRAC|ブリッドアブラック/i, 'Bride-a-Brac'],
+  [/VERROU|ヴェルー/i, 'Verrou'],
+  [/VICTORIA|ヴィクトリア/i, 'Victoria'],
+  [/HAC\s*A\s*DOS|アッカド/i, 'Hac a Dos'],
+  [/VIDEPOCHES|ヴィドポッシュ/i, 'Videpoches'],
+  [/CABAS|カバ|FOURRE\s*TOUT|フールトゥ/i, 'Tote / Cabas'],
+];
+
+const CHANEL_BAG_MODELS = [
+  [/WALLET\s*ON\s*CHAIN|\bWOC\b|チェーンウォレット|鏈帶錢包|鍊帶發財包|發財包/i, 'WOC'],
+  [/BOY\s*CHANEL|ボーイシャネル|BOY\s*2[058]/i, 'Boy Chanel'],
+  [/CHANEL\s*22|シャネル\s*22|\b22\s*(?:BAG|ミニ|迷你|小號|中號|大號|垃圾袋)/i, 'Chanel 22'],
+  [/CHANEL\s*19|シャネル\s*19|\b19\s*(?:口蓋|翻蓋|FLAP|包)/i, 'Chanel 19'],
+  [/CHANEL\s*25|シャネル\s*25/i, 'Chanel 25'],
+  [/2\.55|REISSUE|復刻/i, '2.55 Reissue'],
+  [/COCO\s*HANDLE|ココハンドル/i, 'Coco Handle'],
+  [/GABRIELLE|ガブリエル|流浪包/i, 'Gabrielle'],
+  [/VANITY|ヴァニティ|化妝包|盒子包/i, 'Vanity Case'],
+  [/TRENDY\s*CC|トレンディ/i, 'Trendy CC'],
+  [/BUSINESS\s*AFFINITY/i, 'Business Affinity'],
+  [/DEAUVILLE|ドーヴィル/i, 'Deauville'],
+  [/KELLY|ケリー/i, 'Chanel Kelly'],
+  [/MINI\s*(?:FLAP|翻蓋|口蓋|方胖|マトラッセ)|方胖子|A35200|A69900/i, 'Mini Flap'],
+  [/CLASSIC\s*FLAP|TIMELESS\s*CLASSIC|\bCF\s*\d{2}|\bCOCO\s*2[035]|マトラッセ.*(?:チェーン|ショルダー|フラップ)|經典.*(?:口蓋|翻蓋)|A01112|A01113|A58600|A58601/i, 'Classic Flap'],
+  [/BACKPACK|リュック|バックパック|後背包|雙肩/i, 'Backpack'],
+  [/BUCKET|巾着|水桶包/i, 'Bucket Bag'],
+  [/CAMERA|カメラバッグ|相機包/i, 'Camera Bag'],
+  [/HOBO|ホーボー/i, 'Hobo'],
+  [/BOWLING|ボーリング|保齡球/i, 'Bowling Bag'],
+  [/TOTE|トート|托特|GST|購物包/i, 'Tote'],
+  [/CLUTCH|クラッチ|手拿包/i, 'Clutch'],
+  [/TOP\s*HANDLE|トップハンドル|手提/i, 'Top Handle'],
+  [/マトラッセ|菱格紋|FLAP|口蓋包|翻蓋包/i, 'Matelasse / Flap'],
+];
+
+const COLOR_NORM_RULES = [
+  // 愛馬仕核心熱門專色（優先精準拆出，避免柏金/凱莉不同專色混在一起）
+  [/大象灰|ETOUPE|エトゥープ|エトープ|\b18\s*(?:大象灰|ETOUPE)/i, '大象灰 (Etoupe)'],
+  [/金棕|\b37\s*(?:金棕|GOLD)|GOLD(?!\s*(?:HARDWARE|HW|扣|金具|扣件))|ゴールド(?!金具|系|ハードウェア)/i, '金棕 (Gold)'],
+  [/奶昔白|NATA|ナタ|\bI2\b/i, '奶昔白 (Nata)'],
+  [/奶油白|粉筆白|CRAIE|クレ|\b10\s*(?:奶油白|CRAIE)/i, '奶油白 (Craie)'],
+  [/冰川白|水泥白|BETON|ベトン|\b8L\b/i, '冰川白 (Beton)'],
+  [/錫器灰|ETAIN|エタン|\b8F\b/i, '錫器灰 (Etain)'],
+  [/珍珠灰|GRIS\s*PERLE|グリペール|\b80\s*(?:珍珠灰|GRIS)/i, '珍珠灰 (Gris Perle)'],
+  [/霧霾灰|石磨灰|GRIS\s*MEYER|グリメイヤー|グリミスティ|グリパンタン|グリネヴェ|\b0L\b/i, '霧霾灰 (Gris Meyer/Misty)'],
+  [/石板灰|ARDOISE|アルドワーズ|石墨灰|GRAPHITE|グラファイト/i, '石板/石墨灰'],
+  [/大象白|雪白|GRIS\s*PALE|GRIS\s*NEVE|グリペール|ニューホワイト|MUSHROOM|蘑菇白/i, '淺灰白 (Gris Pale/Neve)'],
+  [/風衣灰|TRENCH|トレンチ|\bS2\b/i, '風衣灰 (Trench)'],
+  [/奶茶|餅乾|CHAI|チャイ|BISCUIT|ビスキュイ|芝麻|SESAME|セサミ|クラフト|フォーブ|フォーヴ/i, '奶茶/餅乾 (Chai/Biscuit)'],
+  [/櫻花粉|ROSE\s*SAKURA|ローズサクラ|\b3Q\b/i, '櫻花粉 (Rose Sakura)'],
+  [/玫瑰粉|杜鵑粉|ROSE\s*AZALEE|ROSE\s*CONFETTI|ROSE\s*EXTREME|ROSE\s*POURPRE|ROSE\s*TYRIEN|ROSE\s*TEXAS|德克薩斯粉|ローズ|粉色|粉紅|ROSE|PINK|ピンク/i, '粉色系 (Rose)'],
+  [/愛馬仕紅|ROUGE\s*H|ルージュアッシュ|ルージュH/i, '愛馬仕紅 (Rouge H)'],
+  [/卡薩克紅|中國紅|正紅|ルージュ|紅色|酒紅|棗紅|ROUGE|RED|レッド|BORDEAUX|ボルドー/i, '紅色系 (Rouge)'],
+  [/愛馬仕橘|橘色|橙色|ORANGE|オレンジ|アプリコット|ポティロン|タンジェリン|TANGERINE/i, '橘色系 (Orange)'],
+  [/午夜藍|BLEU\s*NUIT|ブルーニュイ|キャバン|CABAN|\b2Z\b/i, '午夜藍 (Bleu Nuit/Caban)'],
+  [/牛仔藍|BLEU\s*JEAN|ブルージーン/i, '牛仔藍 (Bleu Jean)'],
+  [/普魯士藍|深海藍|海軍藍|群青藍|寶石藍|天藍|水藍|ブルー|藍色|BLEU|BLUE|NAVY|ネイビー/i, '藍色系 (Bleu)'],
+  [/氣泡綠|VERT\s*FIZZ|ヴェール|酪梨綠|鼠尾草|柏樹綠|竹子綠|祖母綠|軍綠|綠色|VERT|GREEN|グリーン|SAUGE|セージ|グラニー|GRANNY|バンブー|BAMBOO/i, '綠色系 (Vert)'],
+  [/小雞黃|檸檬黃|芒果黃|ジョーヌ|黃色|JAUNE|YELLOW|イエロー|LIME|ライム|パイユ|PAILLE|リモンチェッロ|LIMONCELLO|カナリ|CANARI/i, '黃色系 (Jaune)'],
+  [/薰衣草|淡紫|モーヴ|紫色|MAUVE|PURPLE|VIOLET|パープル|アネモネ|カシス/i, '紫色系 (Mauve/Violet)'],
+  [/巧克力|黑檀|福寶|深棕|棕色|咖啡|褐|マロン|CHOCOLAT|ショコラ|EBENE|エベンヌ|エベーヌ|FAUVE|MARRON|BROWN|ブラウン|NOISETTE|ノワゼット|カフェ/i, '棕色系 (Brown)'],
+  [/黑色|純黑|NOIR|BLACK|ブラック|ノワール|\b89\s*(?:黑色|NOIR)/i, '黑色 (Noir)'],
+  [/米白|象牙白|IVORY|アイボリー|白色|純白|ブラン|BLANC|WHITE|ホワイト|ヴァニーユ|VANILLE/i, '白色系 (White)'],
+  [/灰色|グリ|GRIS|GRAY|GREY|グレー|プシエール|POUSSIERE/i, '灰色系 (Gris)'],
+  [/米色|卡其|駝色|BEIGE|ベージュ|カーキ|CAMEL|キャメル|デュンヌ|DUNE/i, '米色系 (Beige)'],
+  [/銀色|SILVER|シルバー|アルジャン|ARGENT/i, '銀色 (Silver)'],
+  [/金色(?!扣|五金|金具)|香檳金|ドレ|DORE/i, '金色 (Gold)'],
+];
+
+const LEATHER_RULES = [
+  [/TOGO|トゴ/i, 'Togo'],
+  [/EPSOM|エプソン/i, 'Epsom'],
+  [/CLEMENCE|トリヨンクレマンス|クレマンス/i, 'Clemence'],
+  [/SWIFT|スイフト/i, 'Swift'],
+  [/CHEVRE|シェーブル|シェブル|山羊皮/i, 'Chevre 山羊皮'],
+  [/BOX\s*CALF|ボックスカーフ|BOX皮/i, 'Box Calf'],
+  [/EVERCOLOR|エヴァーカラー/i, 'Evercolor'],
+  [/NEGONDA|ネゴンダ/i, 'Negonda'],
+  [/BARENIA|バレニア|福寶馬鞍皮/i, 'Barenia'],
+  [/OSTRICH|オーストリッチ|鴕鳥皮/i, '鴕鳥皮'],
+  [/LIZARD|リザード|蜥蜴皮/i, '蜥蜴皮'],
+  [/CROCODILE|ALLIGATOR|クロコ|アリゲーター|鱷魚皮|短吻鱷|尼羅鱷|灣鱷/i, '鱷魚皮'],
+  [/CAVIAR|キャビアスキン|荔枝紋|顆粒小牛皮/i, 'Caviar 荔枝牛皮'],
+  [/LAMBSKIN|ラムスキン|小羊皮|羊皮/i, 'Lambskin 羊皮'],
+  [/CALFSKIN|カーフスキン|牛皮|小牛皮/i, '小牛皮'],
+  [/TWEED|ツイード|斜紋軟呢|毛呢/i, '斜紋軟呢'],
+  [/DENIM|デニム|牛仔/i, '牛仔布'],
+  [/CANVAS|キャンバス|帆布|TOILE/i, '帆布'],
+];
+
+const HARDWARE_RULES = [
+  [/SO\s*BLACK|黑扣|黑色五金|ブラック金具|ソーブラック/i, '黑扣 (So Black)'],
+  [/玫瑰金扣|ROSE\s*GOLD|ローズゴールド|ピンクゴールド/i, '玫瑰金扣 (RGHW)'],
+  [/淡金扣|香檳金扣|シャンパンゴールド|LIGHT\s*GOLD/i, '淡金扣 (LGHW)'],
+  [/銀扣|銀色五金|シルバー|パラジウム|PALLADIUM|\bPHW\b/i, '銀扣 (PHW)'],
+  [/金扣|金色五金|ゴールド金具|GOLD\s*HARDWARE|\bGHW\b|^ゴールド$/i, '金扣 (GHW)'],
+];
+
+/**
+ * 判斷是否為「非包款」（如小皮夾、絲巾、服飾、珠寶、吊飾、鞋子）
+ */
+export function isNonBagItem(title, categoryHint = '') {
+  const s = `${title || ''} ${categoryHint || ''}`;
+  // 明確為小皮件、吊飾、絲巾、鑰匙包等非包款，直接排除（但保留 Kelly To Go / Constance To Go / WOC）
+  if (
+    /(?:長夾|短夾|零錢包|卡片夾|卡夾|名片夾|財布|コインケース|カードケース|キーケース|小馬|RODEO|PEGASE|ロデオ|ペガサス|チャーム|ベアン|アザップ|シルクイン|カルヴィ|バスティア|TWILLY|ツイリー|絲巾|スカーフ|手環|項鍊|耳環|戒指|胸針|皮帶|帽子|鞋子|靴|Tシャツ|ジャケット|カーディガン|ニット|ワンピース|時計|ウォッチ)/i.test(s) &&
+    !/TO\s*GO|トゥーゴー|WOC|チェーンウォレット|WALLET\s*ON\s*CHAIN/i.test(s)
+  ) {
+    return true;
+  }
+  // 若明確包含知名包款關鍵字，一定是包
+  if (/BIRKIN|KELLY|CONSTANCE|PICOTIN|LINDY|EVELYNE|GARDEN\s*PARTY|ネオガーデン|BOLIDE|HALZAN|HERBAG|ROULIS|24\/24|GETA|IN-THE-LOOP|JYPSIERE|BRIDE-A-BRAC|HAC\s*A\s*DOS|アッカド|FLAP|BOY\s*CHANEL|CHANEL\s*19|CHANEL\s*22|WOC|COCO\s*HANDLE|GABRIELLE|VANITY|DEAUVILLE|柏金|凱莉|康康|菜籃子|琳迪|花園|保齡球|口蓋包|翻蓋包|肩背包|手提包|斜背包|後背包|托特包|水桶包|手拿包|バッグ|バーキン|ケリー|ピコタン|リンディ|エヴリン|ボリード|コンスタンス|マトラッセ/i.test(s)) {
+    return false;
+  }
+  return true;
+}
+
+export function extractBagSize(brand, model, text) {
+  const s = String(text || '');
+  // 1. 固定尺寸特殊包型
+  if (model === 'Mini Kelly II') return '20 (Mini)';
+  if (model === 'Mini Lindy') return '18 (Mini)';
+  if (model === 'Mini Evelyne') return '16 (TPM)';
+  if (model === 'Kelly To Go' || model === 'Constance To Go' || model === 'WOC') return 'To Go / WOC';
+
+  // 2. 優先抓緊跟在包款名稱後的數字（避免被 raw_specs 的 (D)16cm 深度誤抓）
+  const mAfterModel = s.match(
+    /(?:Birkin|柏金|バーキン|Kelly|凱莉|ケリー|Constance|康康|コンスタンス|Picotin|菜籃子|ピコタン|Lindy|リンディ|Evelyne|エヴリン|Neo\s*Garden|ネオガーデン|Garden\s*Party|花園(?:派對包)?|ガーデンパーティ|Bolide\s*1923|ボリード1923|Bolide|ボリード|Halzan|アルザン|Herbag|エールバッグ|Roulis|ルリ|Classic\s*Flap|Coco\s*Handle|Coco|Boy\s*Chanel|Boy|CF|2\.55|Chanel\s*19|Chanel\s*22|口蓋包|翻蓋包|マトラッセ)\s*(?:Lock|Zip|Sellier|Retourne|Touch|タッチ|Cargo|カーゴ|Mini|PM|MM|GM|TPM|二代|2|3|Ⅲ)?\s*(14|16|17|18|19|20|22|23|24|25|26|27|28|29|30|31|32|34|35|36|38|40)(?![\d])/i
+  );
+  if (mAfterModel) return mAfterModel[1];
+
+  // 3. 明確標示的寬度 (W)30 / 横30cm / 獨立 30cm（排除 ×(H)22×(D)16cm 的高/深）
+  const mW = s.match(/(?:\(W\)|W|橫|横|寬|幅)\s*(?:約)?\s*(14|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|40)(?:\.\d)?\s*(?:cm|×)/i);
+  if (mW) return mW[1];
+
+  const mCm = s.match(/(?<![×xX\(H\)\(D\)高深マチ])\b(14|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|40)\s*cm\b/i);
+  if (mCm) return mCm[1];
+
+  // 4. TPM / PM / MM / GM / Mini / Small / Medium / Jumbo / Maxi
+  const mCode = s.match(/\b(TPM|PM|MM|GM|TGM|MINI|SMALL|MEDIUM|LARGE|JUMBO|MAXI)\b/i);
+  if (mCode) return mCode[1].toUpperCase();
+  if (/迷你|ミニ/.test(s)) return 'MINI';
+  if (/小號|小型|スモール/.test(s)) return 'SMALL';
+  if (/中號|中型|ミディアム/.test(s)) return 'MEDIUM';
+  if (/大號|大型|ラージ/.test(s)) return 'LARGE';
+
+  return null;
+}
+
+export function extractBagStamp(brand, text) {
+  const s = String(text || '');
+  if (brand === 'HERMES') {
+    const m1 = s.match(/([A-Z])\s*刻(?:印)?(?:\s*\(?20\d{2}年?\)?)?/i);
+    if (m1) return `${m1[1].toUpperCase()}刻`;
+    const mSq = s.match(/([□○]\s*[A-Z])\s*刻/i);
+    if (mSq) return `${mSq[1].replace(/\s+/g, '')}刻`;
+    const mJp = s.match(/(?:刻印|製造刻印)[：:\s]*([□○]?[A-Z])/i);
+    if (mJp) return `${mJp[1]}刻`;
+  } else if (brand === 'CHANEL') {
+    if (/晶片|ランダム|隨機碼|RFID|MICROCHIP/i.test(s)) return '晶片款';
+    const mSer = s.match(/(\d{2})開|(\d{7,8})番台/);
+    if (mSer) return mSer[1] ? `${mSer[1]}開` : `${mSer[2]}番台`;
+  }
+  return null;
+}
+
+export function normalizeBagColor(colorText) {
+  const s = String(colorText || '');
+  for (const [re, label] of COLOR_NORM_RULES) {
+    if (re.test(s)) return label;
+  }
+  return null;
+}
+
+export function extractBagCondition(text) {
+  const s = String(text || '');
+  const m = s.match(/未使用保存品|未使用品|全新品|全新|新品|ランク\s*[NSABC][+-]?|中古品\s*[SABC]|中古\s*ランク\s*[SABC]|[SABC]\+?\s*美品|美品|[89]\s*成\s*[0-9半]?\s*新|[89]\.?[0-9]?\s*成新|極美品|近全新/i);
+  return m ? m[0].replace(/\s+/g, '') : null;
+}
+
+export function parseBagMetadata(brand, title, specsText = '', explicit = {}) {
+  const combined = `${title || ''} ${specsText || ''}`;
+  const resolvedBrand = brand || normalizeBagBrand(combined) || 'UNKNOWN';
+
+  const rules = resolvedBrand === 'HERMES' ? HERMES_BAG_MODELS : CHANEL_BAG_MODELS;
+  let bagModel = null;
+  // 先將 explicit.bag_model（如日文「バーキン」「ケリー」）與標題一起對應到標準款名
+  const modelSearchText = `${explicit.bag_model || ''} ${title || ''} ${specsText || ''}`;
+  for (const [re, name] of rules) {
+    if (re.test(modelSearchText)) {
+      bagModel = name;
+      break;
+    }
+  }
+  if (!bagModel && explicit.bag_model) {
+    bagModel = explicit.bag_model;
+  }
+
+  const bagSize = explicit.bag_size || extractBagSize(resolvedBrand, bagModel, combined);
+  const rawColor = explicit.color || null;
+  const colorNorm = normalizeBagColor(rawColor || combined);
+  const color = rawColor || colorNorm;
+
+  let leather = null;
+  const leatherSearch = `${explicit.leather || ''} ${title || ''} ${specsText || ''}`;
+  for (const [re, name] of LEATHER_RULES) {
+    if (re.test(leatherSearch)) {
+      leather = name;
+      break;
+    }
+  }
+  if (!leather && explicit.leather) leather = explicit.leather;
+
+  let hardware = null;
+  const hwSearch = `${explicit.hardware || ''} ${title || ''} ${specsText || ''}`;
+  for (const [re, name] of HARDWARE_RULES) {
+    if (re.test(hwSearch)) {
+      hardware = name;
+      break;
+    }
+  }
+  if (!hardware && explicit.hardware) hardware = explicit.hardware;
+
+  const stamp = explicit.stamp || extractBagStamp(resolvedBrand, combined);
+  const condition = explicit.condition || extractBagCondition(combined);
+  const accessories = explicit.accessories || null;
+
+  const modelPart = bagModel || 'OTHER';
+  const sizePart = bagSize ? bagSize.replace(/\s+/g, '') : 'STD';
+  const compareKey = `${resolvedBrand}|${modelPart}|${sizePart}`;
+
+  return {
+    brand: resolvedBrand,
+    bag_model: bagModel,
+    bag_size: bagSize,
+    color,
+    color_norm: colorNorm,
+    leather,
+    hardware,
+    stamp,
+    condition,
+    accessories,
+    compare_key: compareKey,
+  };
+}
