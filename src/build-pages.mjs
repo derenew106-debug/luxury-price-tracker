@@ -1,3 +1,4 @@
+// GitHub Pages 靜態儀表板生成器：匯出清洗後的名錶／精品包／金價／公價 JSON、縮圖與每日 Excel 報表
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDb, ROOT_DIR, IMAGES_DIR, getLatestRatesMap } from './db.mjs';

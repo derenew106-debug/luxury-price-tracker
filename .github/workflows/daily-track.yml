@@ -10,6 +10,7 @@ on:
     paths:
       - 'public/**'
       - 'src/build-pages.mjs'
+      - 'data/tracker.sqlite'
   workflow_dispatch:
     inputs:
       only:
@@ -28,6 +29,7 @@ concurrency:
 
 jobs:
   daily-crawl:
+    if: ${{ github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore(data):') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
