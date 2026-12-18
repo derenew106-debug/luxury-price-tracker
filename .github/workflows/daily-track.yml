@@ -2,8 +2,14 @@ name: 每日中午12點自動價格追蹤
 
 on:
   schedule:
-    # 台灣時間 (UTC+8) 每天中午 12:00 = UTC 04:00
-    - cron: '0 4 * * *'
+    # 台灣時間 (UTC+8) 每天 11:37 = UTC 03:37（避開整點 :00 全球排程尖峰延遲，確保中午 12:00 前完成更新）
+    - cron: '37 3 * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - 'public/**'
+      - 'src/build-pages.mjs'
   workflow_dispatch:
     inputs:
       only:
@@ -41,7 +47,7 @@ jobs:
         run: npm install
 
       - name: 執行每日 16 站價格追蹤與下架偵測
-        if: ${{ github.event.inputs.only != 'pages' }}
+        if: ${{ github.event_name != 'push' && github.event.inputs.only != 'pages' }}
         env:
           TZ: Asia/Taipei
           MAX_NEW_DETAILS: '250'
@@ -56,7 +62,7 @@ jobs:
           fi
 
       - name: 確保 SQLite WAL 完整合併回主檔
-        if: ${{ github.event.inputs.only != 'pages' }}
+        if: ${{ github.event_name != 'push' && github.event.inputs.only != 'pages' }}
         run: node -e "import('./src/db.mjs').then(({ getDb }) => { const db = getDb(); db.exec('PRAGMA wal_checkpoint(TRUNCATE);'); db.close(); });"
 
       - name: 匯出每日 Excel 報表
@@ -73,7 +79,7 @@ jobs:
           if-no-files-found: warn
 
       - name: 提交最新價格資料庫與商品縮圖
-        if: ${{ github.event.inputs.only != 'pages' }}
+        if: ${{ github.event_name != 'push' && github.event.inputs.only != 'pages' }}
         run: |
           git config user.name "Price Tracker Bot"
           git config user.email "actions@users.noreply.github.com"
