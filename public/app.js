@@ -73,7 +73,7 @@ function premiumTag(pct, spread = null) {
   const sign = pct > 0 ? '+' : '';
   const diffStr = spread != null ? ` (${spread > 0 ? '+' : ''}${Number(spread).toLocaleString()})` : '';
   if (pct >= 20) return `<span class="tag tag-delisted">超定價 ${sign}${pct}%${diffStr}</span>`;
-  if (pct > 0) return `<span class="tag tag-gold">溢價 ${sign}${pct}%${diffStr}</span>`;
+  if (pct > 0) return `<span class="tag tag-gold">超定價 ${sign}${pct}%${diffStr}</span>`;
   if (pct === 0) return `<span class="tag tag-muted">平公價 0%</span>`;
   return `<span class="tag tag-active">低於公價 ${pct}%${diffStr}</span>`;
 }
