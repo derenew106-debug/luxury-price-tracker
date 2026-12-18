@@ -54,16 +54,34 @@ export async function crawlEgps(crawlDate, ratesMap) {
             pageIds.push(id);
             if (seen.has(id)) return;
 
-            const box = $(el).closest('td, tr, table');
+            // 列表頁每件商品由外層 <table> 包住圖片、標題與「售價 : xxx元」，不可只取內層 <td>
+            let box = $(el).closest('table');
+            for (let depth = 0; depth < 3 && box.length && !/售價|電洽|詢價|面議/.test(box.text()); depth++) {
+              const parentTbl = box.parent().closest('table');
+              if (!parentTbl.length) break;
+              // 避免爬到包含多件商品的整頁大表格
+              if (parentTbl.find('a[href*="products_open.asp?ID="]').length > 4) break;
+              box = parentTbl;
+            }
             const title = cleanText($(el).text()) || cleanText(box.find('a[href*="products_open.asp"]').last().text());
             if (!title) return;
 
             seen.add(id);
             const imgSrc =
               imgById.get(id) ||
-              box.find('img').map((__, img) => $(img).attr('src')).get().find((s) => s && /upload|prod|pic|img/i.test(s) && !/btn|icon|logo/i.test(s));
+              box
+                .find('img')
+                .map((__, img) => $(img).attr('src'))
+                .get()
+                .find((s) => s && /product_big|product\/|upload|prod/i.test(s) && !/btn|icon|logo|category|title|menu|banner/i.test(s));
             const boxText = cleanText(box.text());
-            const { price, note } = parsePrice(boxText);
+            // 優先只從明確的「售價 : ...」欄位抓取，避免誤抓標題中的新錶定價
+            const priceFieldMatch = boxText.match(/售價\s*[:：]\s*([^\s]{1,28})/);
+            const { price, note } = priceFieldMatch
+              ? parsePrice(`售價：${priceFieldMatch[1]}`)
+              : /電洽|詢價|面議/.test(boxText)
+                ? { price: null, note: '電洽' }
+                : { price: null, note: null };
 
             items.push({
               external_id: id,
@@ -110,11 +128,14 @@ export async function crawlEgps(crawlDate, ratesMap) {
       const priceStr = rawSpecs['售價'] || bodyText.match(/售價[：:]\s*([^\s]{1,25})/)?.[1] || '';
       const { price, note } = parsePrice(priceStr);
 
-      // 抓商品大圖
-      const detailImg = $('img')
+      // 抓商品大圖（優先抓 product_big / product/ 下的商品實拍，排除側邊欄「商品分類」圖）
+      const allImgs = $('img')
         .map((_, img) => $(img).attr('src'))
         .get()
-        .find((s) => s && /upload|product|pic/i.test(s) && !/logo|btn|menu|icon|banner/i.test(s));
+        .filter(Boolean);
+      const detailImg =
+        allImgs.find((s) => /product_big|product\//i.test(s) && !/logo|btn|menu|icon|banner|category|title|class/i.test(s)) ||
+        allImgs.find((s) => /upload|prod|pic/i.test(s) && !/logo|btn|menu|icon|banner|category|title|class|left|top/i.test(s));
 
       const specsText = [
         row.title,

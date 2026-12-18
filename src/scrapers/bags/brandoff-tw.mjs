@@ -68,7 +68,13 @@ export async function crawlBrandoffTw(crawlDate, ratesMap) {
             if (!title || title.length < 4) return;
 
             seen.add(pid);
-            const priceMatch = cardText.match(/售價\s*[:：]?\s*NT\$\s*[\d,]+|NT\$\s*[\d,]+/i);
+            const priceElText = cleanText(
+              card.find('.productPrice, .price, [class*="productPrice"]').first().text()
+            );
+            const priceMatch =
+              priceElText.match(/NT\$\s*[\d,]{4,}/i) ||
+              cardText.match(/售價\s*[:：]?\s*NT\$\s*[\d,]{4,}/i) ||
+              cardText.match(/NT\$\s*[\d,]{4,}/i);
             const { price, note } = priceMatch ? parsePrice(priceMatch[0]) : { price: null, note: null };
             const sold = /SOLDOUT|已售出|售罄|缺貨/i.test(cardText);
 
@@ -110,9 +116,19 @@ export async function crawlBrandoffTw(crawlDate, ratesMap) {
       });
 
       const bodyText = cleanText($('body').text());
-      const priceMatch = bodyText.match(/售價\s*[:：]?\s*NT\$\s*([\d,]{4,})|NT\$\s*([\d,]{4,})/);
-      const parsedDetailPrice = priceMatch ? Number((priceMatch[1] || priceMatch[2]).replace(/,/g, '')) : null;
-      const price = parsedDetailPrice && parsedDetailPrice >= 1000 ? parsedDetailPrice : row.price;
+      // 避開頁首搜尋欄「價格範圍 未指定 ～ NT$3,000」，優先從商品主區價格元素或「商品號碼 : xxx NT$...」抓取
+      const detailPriceText = cleanText(
+        $('.productPrice, .detailPrice, #divProductPrice, [class*="productPrice"], [class*="Price"]')
+          .filter((_, el) => !$(el).closest('header, nav, .side, .search, #side, #header').length)
+          .first()
+          .text()
+      );
+      const priceMatch =
+        detailPriceText.match(/NT\$\s*([\d,]{4,})/i) ||
+        bodyText.match(/商品號碼\s*[:：]\s*\d+\s*NT\$\s*([\d,]{4,})/i) ||
+        bodyText.match(/售價\s*[:：]\s*NT\$\s*([\d,]{4,})/i);
+      const parsedDetailPrice = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : null;
+      const price = parsedDetailPrice && parsedDetailPrice >= 5000 ? parsedDetailPrice : row.price;
 
       const specsText = Object.entries(rawSpecs)
         .map(([k, v]) => `${k}:${v}`)

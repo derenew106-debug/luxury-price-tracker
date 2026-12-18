@@ -1,5 +1,5 @@
 import { getExistingItem, upsertItemAndHistory, markDelistedItems, logCrawlRun } from '../../db.mjs';
-import { parseWatchMetadata } from '../../normalizer.mjs';
+import { parseWatchMetadata, isNonWatchItem } from '../../normalizer.mjs';
 import { downloadCoverImage } from '../../image-cache.mjs';
 import { mapConcurrent } from '../../utils.mjs';
 
@@ -71,8 +71,12 @@ export async function runWatchStoreCrawl({
       const brand = detail.brand || row.brand;
       const meta = parseWatchMetadata(brand, mergedTitle, specsText);
 
-      // 強制只保留 PP / AP / Rolex
+      // 強制只保留 PP / AP / Rolex 整隻手錶（排除鑽框/鑽圈改裝件、錶節、錶盒等配件）
       if (!['ROLEX', 'PATEK PHILIPPE', 'AUDEMARS PIGUET'].includes(meta.brand)) {
+        return;
+      }
+      const checkPrice = detail.price !== undefined ? detail.price : row.price;
+      if (isNonWatchItem(mergedTitle, specsText, checkPrice)) {
         return;
       }
 

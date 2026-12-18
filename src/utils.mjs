@@ -101,7 +101,15 @@ export async function mapConcurrent(items, limit, fn) {
  */
 export function parsePrice(text) {
   if (text == null) return { price: null, note: null };
-  const s = String(text).replace(/\s+/g, ' ').trim();
+  // 先移除「新錶定價 / 官方定價 / 建議售價 / 專櫃價 / 公價 / 定価」等非二手售價字樣與其後金額，避免誤抓原廠公價
+  const rawStr = String(text).replace(/\s+/g, ' ').trim();
+  const s = rawStr
+    .replace(
+      /(?:新錶(?:參考)?[定訂]價|原廠(?:參考)?[定訂]價|官方(?:參考)?[定訂]價|參考[定訂]價|建議售價|台灣[定訂]價|專櫃[定訂]?價|原廠公價|公價|参考定価|定価)\s*[:：]?\s*(?:NT\$?|TWD|JPY|￥|¥|\$)?\s*(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?\s*萬|\d{4,9})\s*(?:元|円)?/gi,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!s) return { price: null, note: null };
 
   // 1. 優先抓明確幣別前綴（NT$ 388,000 / $728,000 / ¥3,400,000 / JPY 3,998,000）

@@ -41,11 +41,11 @@ const WATCH_SERIES_RULES = [
   [/MILGAUSS|閃電針|綠玻璃/i, 'Milgauss'],
   [/1908|CELLINI|切利尼/i, '1908 / Cellini'],
   [/LAND[\s-]*DWELLER/i, 'Land-Dweller'],
-  // AP
+  // AP（Code 11.59 必須在 Royal Oak 之前，避免標題描述「中層錶殼為皇家橡樹八角形錶身」被誤判）
+  [/CODE\s*11\.?59/i, 'Code 11.59'],
   [/ROYAL\s*OAK\s*OFFSHORE|皇家橡樹.*離岸|離岸型|ROO\b/i, 'Royal Oak Offshore'],
   [/ROYAL\s*OAK\s*CONCEPT|皇家橡樹.*概念/i, 'Royal Oak Concept'],
   [/ROYAL\s*OAK|皇家橡樹/i, 'Royal Oak'],
-  [/CODE\s*11\.?59/i, 'Code 11.59'],
   [/MILLENARY|千禧/i, 'Millenary'],
   [/JULES\s*AUDEMARS/i, 'Jules Audemars'],
   // PP
@@ -261,6 +261,41 @@ export function parseWatchMetadata(brand, title, specsText = '') {
     accessories,
     compare_key: compareKey,
   };
+}
+
+/**
+ * 嚴格排除非整隻手錶的配件／改裝零件（鑽框、鑽圈改裝件、錶耳、錶節、錶盒、上鍊盒、單售錶帶／錶扣／面盤）
+ */
+export function isNonWatchItem(title, specsText = '', priceTwd = null) {
+  const t = String(title || '').trim();
+  const s = `${t} ${specsText || ''}`;
+
+  // 1. 專用改裝鑽框／鑽圈／錶耳／外圈／套件（例：「5712G 專用 升級5724G 精鑲梯鑽鑽框 精鑲梯鑽錶耳」）
+  if (/專用\s*.*(?:鑽框|鑽圈|錶框|錶圈|外圈|錶耳|錶帶|錶扣|面盤|字面|套件|零件)|(?:鑽框|鑽圈|錶框|錶圈|外圈|錶耳)\s*.*專用/i.test(t)) {
+    return true;
+  }
+  if (/升級\s*\d{4,6}[A-Z]{0,3}.*(?:鑽框|鑽圈|錶框|錶圈|錶耳|套件)/i.test(t)) {
+    return true;
+  }
+  if (/單售\s*.*(?:鑽框|鑽圈|錶框|錶圈|外圈|錶耳|錶帶|錶扣|錶節|錶盒|面盤|字面|指針)/i.test(t)) {
+    return true;
+  }
+  // 2. 明確錶節、錶盒、收納盒、上鍊盒、搖錶器、單獨配件
+  if (/微雕錶節|單賣錶節|原廠錶節|錶節$|手錶收藏盒|隨身攜帶錶盒|便攜錶盒|旅行單?錶盒|收納錶盒|自動上鍊盒|搖錶器/i.test(t)) {
+    return true;
+  }
+  // 3. 標題主體開頭即為零件／配件名詞
+  if (/^(?:ROLEX|勞力士|PP|百達翡麗|PATEK\s*PHILIPPE|AP|愛彼|AUDEMARS\s*PIGUET|原廠|全新|二手|\s)*(?:錶節|錶盒|收藏盒|便攜錶盒|旅行錶盒|錶帶|皮帶|膠帶|鋼帶|錶扣|摺疊扣|針扣|鑽框|鑽圈|錶圈|外圈|面盤|字面|指針|龍頭|錶冠)/i.test(t)) {
+    return true;
+  }
+  // 4. 規格明確寫「適用於 ... 套件」或極低價 (<25,000 TWD) 的非整錶配件
+  if (/適用於.*(?:錶款套件|改裝套件)/i.test(s)) {
+    return true;
+  }
+  if (priceTwd != null && priceTwd > 0 && priceTwd < 25000) {
+    return true;
+  }
+  return false;
 }
 
 // ======================= 精品包解析 =======================
