@@ -1161,5 +1161,46 @@ $('btnSync').addEventListener('click', async () => {
   }
 });
 
+// ==================== 無縫內嵌 (?embed=1) 與雙主題同步 ====================
+(function initEmbedAndTheme() {
+  const qs = new URLSearchParams(window.location.search);
+  if (qs.get('embed') === '1') {
+    document.body.classList.add('embed-mode');
+  }
+
+  function applyTrackerTheme(theme, persist = true) {
+    const clean = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', clean);
+    if (persist) {
+      try { localStorage.setItem('APP_THEME', clean); } catch (_) {}
+    }
+    const btn = $('btnThemeToggle');
+    if (btn) btn.textContent = clean === 'dark' ? '象牙白模式' : '深色模式';
+  }
+
+  const paramTheme = qs.get('theme');
+  let initialTheme = 'light';
+  if (paramTheme === 'dark' || paramTheme === 'light') {
+    initialTheme = paramTheme;
+  } else {
+    try { initialTheme = localStorage.getItem('APP_THEME') || 'light'; } catch (_) {}
+  }
+  applyTrackerTheme(initialTheme, !paramTheme);
+
+  const toggleBtn = $('btnThemeToggle');
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      applyTrackerTheme(cur === 'dark' ? 'light' : 'dark', true);
+    });
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.data && ev.data.type === 'APP_THEME_SYNC') {
+      applyTrackerTheme(ev.data.theme, false);
+    }
+  });
+})();
+
 // 啟動預設頁籤
 loadOverview();

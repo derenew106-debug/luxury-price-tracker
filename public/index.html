@@ -1,107 +1,152 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>黃金・名錶・精品包 每日價格追蹤與跨店橫向對比系統</title>
+  <title>大千精品・黃金・名錶・精品包 每日價格追蹤</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface2: #273549;
-      --border: #334155;
-      --text: #f1f5f9;
+    :root,
+    html[data-theme="light"] {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface2: #f1ede4;
+      --border: #e3ddd1;
+      --border-hover: #cfc6b4;
+      --text: #16181d;
+      --muted: #6c707a;
+      --gold: #b38126;
+      --gold-soft: rgba(179, 129, 38, 0.12);
+      --price-main: #9b6b16;
+      --green: #15803d;
+      --green-soft: #edf8f1;
+      --red: #be123c;
+      --red-soft: #fff1f3;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --purple: #6d28d9;
+      --th-bg: #f6f3ec;
+      --row-hover: rgba(179, 129, 38, 0.05);
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --thumb-bg: #f1ede4;
+      --radius: 14px;
+    }
+    html[data-theme="dark"] {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface2: #1a2333;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-hover: rgba(255, 255, 255, 0.22);
+      --text: #f8fafc;
       --muted: #94a3b8;
-      --gold: #eab308;
-      --gold-soft: rgba(234, 179, 8, 0.14);
-      --green: #22c55e;
-      --green-soft: rgba(34, 197, 94, 0.15);
-      --red: #ef4444;
-      --red-soft: rgba(239, 68, 68, 0.15);
-      --blue: #38bdf8;
-      --blue-soft: rgba(56, 189, 248, 0.15);
+      --gold: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.16);
+      --price-main: #f3d26b;
+      --green: #34d399;
+      --green-soft: rgba(16, 185, 129, 0.15);
+      --red: #fb7185;
+      --red-soft: rgba(244, 63, 94, 0.15);
+      --blue: #60a5fa;
+      --blue-soft: rgba(59, 130, 246, 0.15);
       --purple: #a78bfa;
-      --radius: 12px;
+      --th-bg: rgba(11, 15, 23, 0.55);
+      --row-hover: rgba(255, 255, 255, 0.03);
+      --header-bg: rgba(11, 15, 23, 0.92);
+      --thumb-bg: #0b1220;
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Segoe UI", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
     a { color: var(--blue); text-decoration: none; }
     a:hover { text-decoration: underline; }
 
     header {
       position: sticky; top: 0; z-index: 50;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(10px);
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: 12px 24px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     }
+    body.embed-mode header { display: none; }
+    body.embed-mode nav.tabs { position: sticky; top: 0; z-index: 45; }
+    .embed-only-action { display: none; margin-left: auto; align-items: center; gap: 6px; padding: 6px 0; }
+    body.embed-mode .embed-only-action { display: inline-flex; }
     .brand-title {
       display: flex; align-items: center; gap: 10px;
-      font-size: 18px; font-weight: 700; letter-spacing: 0.4px;
+      font-size: 17px; font-weight: 700; letter-spacing: 0.4px;
     }
     .brand-badge {
-      background: linear-gradient(135deg, #f59e0b, #eab308);
-      color: #0f172a; font-weight: 800; font-size: 12px;
+      background: linear-gradient(135deg, #e5c158, #b38126);
+      color: #0b0f17; font-weight: 800; font-size: 11px;
       padding: 3px 8px; border-radius: 6px;
     }
-    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .btn {
       background: var(--surface2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 7px 14px; font-size: 13px; font-weight: 600;
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 13px; font-size: 13px; font-weight: 700;
       cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
       transition: all 0.15s;
     }
-    .btn:hover { background: #334155; border-color: #475569; }
-    .btn-gold { background: var(--gold); color: #0f172a; border-color: var(--gold); }
-    .btn-gold:hover { background: #facc15; }
+    .btn:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+    .btn-gold {
+      background: linear-gradient(135deg, #d8b04f, #b38126);
+      color: #ffffff; border-color: transparent;
+    }
+    html[data-theme="dark"] .btn-gold { color: #0b0f17; }
+    .btn-gold:hover { filter: brightness(1.07); color: #ffffff; background: linear-gradient(135deg, #d8b04f, #b38126); }
+    html[data-theme="dark"] .btn-gold:hover { color: #0b0f17; }
     .btn-sm { padding: 4px 10px; font-size: 12px; }
 
     nav.tabs {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       padding: 0 24px;
-      display: flex; gap: 4px; overflow-x: auto;
+      display: flex; gap: 4px; overflow-x: auto; align-items: center;
     }
     nav.tabs button {
       background: transparent; border: none; color: var(--muted);
-      padding: 12px 16px; font-size: 14px; font-weight: 600;
+      padding: 12px 15px; font-size: 13.5px; font-weight: 700;
       cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
       transition: all 0.15s;
     }
     nav.tabs button:hover { color: var(--text); }
     nav.tabs button.active { color: var(--gold); border-bottom-color: var(--gold); }
 
-    main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 60px; }
+    main { max-width: 1480px; margin: 0 auto; padding: 18px 24px 56px; }
     .section { display: none; }
     .section.active { display: block; }
 
     .kpi-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 14px; margin-bottom: 22px;
+      gap: 14px; margin-bottom: 20px;
     }
     .kpi {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--radius); padding: 16px 18px;
+      box-shadow: 0 4px 14px rgba(22, 24, 29, 0.04);
     }
-    .kpi .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .kpi .value { font-size: 26px; font-weight: 700; color: var(--text); }
+    .kpi .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .kpi .value { font-size: 25px; font-weight: 800; color: var(--text); }
     .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
     .panel {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 18px; margin-bottom: 20px;
+      border-radius: var(--radius); padding: 18px; margin-bottom: 18px;
+      box-shadow: 0 4px 14px rgba(22, 24, 29, 0.04);
     }
     .panel h2 {
-      margin: 0 0 14px; font-size: 16px; font-weight: 700;
+      margin: 0 0 14px; font-size: 15.5px; font-weight: 700;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
 
@@ -112,8 +157,11 @@
     }
     .filters input, .filters select {
       background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
+      border: 1px solid var(--border); border-radius: 9px;
       padding: 7px 10px; font-size: 13px; min-width: 120px;
+    }
+    .filters input:focus, .filters select:focus {
+      outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft);
     }
     .filters input[type="search"] { min-width: 220px; flex: 1; }
 
@@ -122,13 +170,13 @@
       padding: 10px 12px; text-align: left;
       border-bottom: 1px solid var(--border);
     }
-    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); white-space: nowrap; }
-    tr:hover td { background: rgba(255,255,255,0.025); }
+    th { color: var(--muted); font-weight: 700; background: var(--th-bg); white-space: nowrap; }
+    tr:hover td { background: var(--row-hover); }
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .event-item-cell { display: flex; align-items: center; gap: 10px; min-width: 240px; }
     .event-thumb {
       width: 44px; height: 44px; border-radius: 8px; object-fit: cover;
-      background: #0b1220; border: 1px solid var(--border); flex-shrink: 0;
+      background: var(--thumb-bg); border: 1px solid var(--border); flex-shrink: 0;
     }
     .event-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
     @media (max-width: 760px) {
@@ -148,13 +196,13 @@
 
     .tag {
       display: inline-block; padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; font-weight: 600; white-space: nowrap;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
     }
     .tag-active { background: var(--green-soft); color: var(--green); }
     .tag-delisted, .tag-sold { background: var(--red-soft); color: var(--red); }
     .tag-gold { background: var(--gold-soft); color: var(--gold); }
     .tag-blue { background: var(--blue-soft); color: var(--blue); }
-    .tag-muted { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+    .tag-muted { background: var(--surface2); color: var(--muted); }
 
     /* 商品卡片網格 */
     .cards-grid {
@@ -165,11 +213,12 @@
       background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--radius); overflow: hidden;
       display: flex; flex-direction: column; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(22, 24, 29, 0.04);
       transition: transform 0.15s, border-color 0.15s;
     }
     .card:hover { transform: translateY(-2px); border-color: var(--gold); }
     .card-img-wrap {
-      position: relative; width: 100%; height: 210px; background: #0b1220;
+      position: relative; width: 100%; height: 210px; background: var(--thumb-bg);
       display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
     .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
@@ -189,10 +238,10 @@
     }
     .card-specs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
     .card-price {
-      margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(51,65,85,0.6);
+      margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border);
       display: flex; align-items: baseline; justify-content: space-between;
     }
-    .price-main { font-size: 17px; font-weight: 800; color: #fde047; }
+    .price-main { font-size: 17px; font-weight: 800; color: var(--price-main); }
     .price-sub { font-size: 11px; color: var(--muted); }
 
     /* 橫向比價矩陣 */
@@ -208,7 +257,7 @@
     }
     .compare-group-card:hover { border-color: var(--gold); background: var(--surface2); }
     .compare-group-card img {
-      width: 74px; height: 74px; object-fit: cover; border-radius: 8px; background: #0b1220; flex-shrink: 0;
+      width: 74px; height: 74px; object-fit: cover; border-radius: 8px; background: var(--thumb-bg); flex-shrink: 0;
     }
     .compare-matrix {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -235,7 +284,8 @@
 
     /* Modal */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      position: fixed; inset: 0; background: rgba(11, 15, 23, 0.72);
+      backdrop-filter: blur(4px);
       display: none; align-items: center; justify-content: center;
       z-index: 100; padding: 20px;
     }
@@ -251,9 +301,9 @@
     }
     .modal-grid { display: grid; grid-template-columns: 260px 1fr; gap: 20px; }
     @media (max-width: 720px) { .modal-grid { grid-template-columns: 1fr; } }
-    .modal-img { width: 100%; border-radius: 10px; background: #0b1220; object-fit: cover; max-height: 300px; }
+    .modal-img { width: 100%; border-radius: 10px; background: var(--thumb-bg); object-fit: cover; max-height: 300px; }
     .spec-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px; font-size: 13px; }
-    .spec-row { border-bottom: 1px dashed rgba(51,65,85,0.6); padding: 4px 0; }
+    .spec-row { border-bottom: 1px dashed var(--border); padding: 4px 0; }
     .spec-k { color: var(--muted); font-size: 11px; }
     .spec-v { color: var(--text); font-weight: 600; }
 
@@ -261,8 +311,9 @@
     .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
     .toast {
       position: fixed; bottom: 20px; right: 20px; z-index: 200;
-      background: #0f172a; border: 1px solid var(--gold); color: var(--text);
-      padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none;
+      background: #16181d; border: 1px solid rgba(212, 175, 55, 0.45); color: #f8fafc;
+      padding: 10px 16px; border-radius: 999px; font-size: 13px; display: none;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
     }
   </style>
 </head>
@@ -273,19 +324,23 @@
       <span>黃金・名錶・精品包 價格追蹤與跨店橫向對比</span>
     </div>
     <div class="header-actions">
-      <button class="btn" id="btnSync">🔄 同步最新雲端資料</button>
-      <a class="btn btn-gold" id="btnExport" href="/api/export/excel" download>📥 匯出 Excel (.xlsx)</a>
+      <button class="btn" id="btnThemeToggle" type="button">深色模式</button>
+      <button class="btn" id="btnSync">同步最新雲端資料</button>
+      <a class="btn btn-gold" id="btnExport" href="/api/export/excel" download>匯出 Excel (.xlsx)</a>
     </div>
   </header>
 
   <nav class="tabs" id="mainTabs">
-    <button data-tab="overview" class="active">📊 總覽與異動</button>
-    <button data-tab="gold">🥇 黃金對比 (展寬 vs 詮美)</button>
-    <button data-tab="msrp">🏷️ 新錶公價基準 (Horoguides)</button>
-    <button data-tab="compare-watch">⌚ 手錶跨店橫向對比</button>
-    <button data-tab="compare-bag">👜 精品包跨店橫向對比</button>
-    <button data-tab="watches">📋 手錶完整清單</button>
-    <button data-tab="bags">📋 精品包完整清單</button>
+    <button data-tab="overview" class="active">總覽與異動</button>
+    <button data-tab="gold">黃金對比</button>
+    <button data-tab="msrp">新錶公價基準</button>
+    <button data-tab="compare-watch">手錶跨店對比</button>
+    <button data-tab="compare-bag">精品包跨店對比</button>
+    <button data-tab="watches">手錶完整清單</button>
+    <button data-tab="bags">精品包完整清單</button>
+    <div class="embed-only-action">
+      <a class="btn btn-gold btn-sm" id="btnExportEmbed" href="/api/export/excel" download>匯出 Excel</a>
+    </div>
   </nav>
 
   <main>

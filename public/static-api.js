@@ -694,14 +694,16 @@
 
   // 將匯出按鈕導向每日產出的靜態 Excel 檔案，並標示雲端靜態版
   window.addEventListener('DOMContentLoaded', () => {
-    const exportBtn = document.getElementById('btnExport');
-    if (exportBtn) {
-      exportBtn.setAttribute('href', './latest-report.xlsx');
-      exportBtn.setAttribute('download', `價格追蹤報表_${window.__BUILD_DATE__ || 'latest'}.xlsx`);
-    }
+    ['btnExport', 'btnExportEmbed'].forEach((id) => {
+      const exportBtn = document.getElementById(id);
+      if (exportBtn) {
+        exportBtn.setAttribute('href', './latest-report.xlsx');
+        exportBtn.setAttribute('download', `價格追蹤報表_${window.__BUILD_DATE__ || 'latest'}.xlsx`);
+      }
+    });
     const syncBtn = document.getElementById('btnSync');
     if (syncBtn) {
-      syncBtn.textContent = '🔄 重新載入最新報價';
+      syncBtn.textContent = '重新載入最新報價';
     }
   });
 })();
