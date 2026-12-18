@@ -179,8 +179,10 @@ async function loadOverview() {
 }
 
 async function loadEvents() {
+  const category = $('eventCategoryFilter').value;
   const type = $('eventTypeFilter').value;
-  const data = await api(`/api/events?type=${encodeURIComponent(type)}&limit=80`);
+  const qs = new URLSearchParams({ category, type, limit: '80' });
+  const data = await api(`/api/events?${qs}`);
   const evtLabel = {
     new: '<span class="tag tag-blue">新上架</span>',
     price_drop: '<span class="tag tag-active">降價</span>',
@@ -193,19 +195,33 @@ async function loadEvents() {
     return;
   }
   $('eventsBody').innerHTML = data.events
-    .map(
-      (e) => `<tr style="cursor:pointer" onclick="openItemModal(${e.item_id})">
+    .map((e) => {
+      const subParts =
+        e.category === 'watch'
+          ? [e.model_base, e.dial].filter(Boolean)
+          : [e.bag_model, e.bag_size, e.color_norm].filter(Boolean);
+      const subHtml = subParts.length ? `<div class="event-item-meta">${esc(subParts.join(' · '))}</div>` : '';
+      return `<tr style="cursor:pointer" onclick="openItemModal(${e.item_id})">
         <td>${esc(e.event_date)}</td>
         <td>${evtLabel[e.event_type] || esc(e.event_type)}</td>
         <td>${esc(e.store_name)}</td>
         <td>${esc(e.brand)}</td>
         <td style="color:var(--muted)">${esc(e.serial_no || '-')}</td>
-        <td>${esc(e.title)}</td>
+        <td>
+          <div class="event-item-cell">
+            <img class="event-thumb" src="${esc(imgSrc(e))}" loading="lazy" alt="" onerror="this.src='${PLACEHOLDER_IMG}'" />
+            <div>
+              <div>${esc(e.title)}</div>
+              ${subHtml}
+            </div>
+          </div>
+        </td>
         <td>${e.old_value ? `${esc(e.old_value)} → ` : ''}<strong>${esc(e.new_value || '')}</strong> <span style="color:var(--muted)">${esc(e.note || '')}</span></td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join('');
 }
+$('eventCategoryFilter').addEventListener('change', loadEvents);
 $('eventTypeFilter').addEventListener('change', loadEvents);
 
 // ==================== 2. 黃金對比 ====================

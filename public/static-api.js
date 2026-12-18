@@ -645,9 +645,11 @@
 
   async function handleEvents(p) {
     const data = await loadJson('events.json');
+    const category = p.get('category');
     const type = p.get('type');
     const limit = Math.min(200, Number(p.get('limit') || 80));
     let list = data.events || [];
+    if (category && category !== 'all') list = list.filter((e) => e.category === category);
     if (type && type !== 'all') list = list.filter((e) => e.event_type === type);
     return { events: list.slice(0, limit) };
   }

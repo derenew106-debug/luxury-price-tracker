@@ -800,14 +800,25 @@ function handleCompareBags(url) {
 function handleEvents(url) {
   const db = getDb();
   const type = url.searchParams.get('type');
+  const category = url.searchParams.get('category');
   const limit = Math.min(200, Number(url.searchParams.get('limit') || 80));
-  const where = type && type !== 'all' ? 'WHERE e.event_type = ?' : '';
-  const args = type && type !== 'all' ? [type, limit] : [limit];
+  const conds = [];
+  const args = [];
+  if (category && category !== 'all') {
+    conds.push('i.category = ?');
+    args.push(category);
+  }
+  if (type && type !== 'all') {
+    conds.push('e.event_type = ?');
+    args.push(type);
+  }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+  args.push(limit);
 
   const rows = db
     .prepare(`
       SELECT e.*, i.category, i.store_key, i.store_name, i.brand, i.serial_no,
-             i.title, i.url, i.local_image, i.model_base, i.dial, i.bag_model, i.bag_size, i.color_norm
+             i.title, i.url, i.image_url, i.local_image, i.model_base, i.dial, i.bag_model, i.bag_size, i.color_norm
       FROM item_events e
       JOIN items i ON i.id = e.item_id
       ${where}

@@ -125,6 +125,12 @@
     th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.45); white-space: nowrap; }
     tr:hover td { background: rgba(255,255,255,0.025); }
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .event-item-cell { display: flex; align-items: center; gap: 10px; min-width: 240px; }
+    .event-thumb {
+      width: 44px; height: 44px; border-radius: 8px; object-fit: cover;
+      background: #0b1220; border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .event-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
     @media (max-width: 760px) {
       header { padding: 10px 14px; }
       .brand-title { font-size: 15px; }
@@ -305,13 +311,20 @@
       <div class="panel">
         <h2>
           <span>最新商品異動（新上架 / 調價 / 下架）</span>
-          <select id="eventTypeFilter" class="btn btn-sm">
-            <option value="all">全部異動</option>
-            <option value="delisted">僅看下架</option>
-            <option value="price_drop">僅看降價</option>
-            <option value="price_up">僅看漲價</option>
-            <option value="new">僅看新上架</option>
-          </select>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="eventCategoryFilter" class="btn btn-sm">
+              <option value="all">全部類別（手錶 + 包包）</option>
+              <option value="watch">⌚ 僅看手錶</option>
+              <option value="bag">👜 僅看精品包</option>
+            </select>
+            <select id="eventTypeFilter" class="btn btn-sm">
+              <option value="all">全部異動</option>
+              <option value="delisted">僅看下架</option>
+              <option value="price_drop">僅看降價</option>
+              <option value="price_up">僅看漲價</option>
+              <option value="new">僅看新上架</option>
+            </select>
+          </div>
         </h2>
         <div class="table-wrap">
           <table>

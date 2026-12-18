@@ -141,15 +141,25 @@ async function buildPages() {
     history: goldHistory,
   });
 
-  // 4. 產出 events.json（最近 400 筆全站異動）
-  const events = db.prepare(`
+  // 4. 產出 events.json（均衡涵蓋手錶與精品包各自的各類最新異動，避免單一類別新上架洗版）
+  const eventSelect = `
     SELECT e.*, i.category, i.store_key, i.store_name, i.brand, i.serial_no,
-           i.title, i.url, i.local_image, i.model_base, i.dial, i.bag_model, i.bag_size, i.color_norm
+           i.title, i.url, i.image_url, i.local_image, i.model_base, i.dial, i.bag_model, i.bag_size, i.color_norm
     FROM item_events e
     JOIN items i ON i.id = e.item_id
-    ORDER BY e.id DESC
-    LIMIT 400
-  `).all();
+  `;
+  const eventBuckets = [
+    db.prepare(`${eventSelect} ORDER BY e.id DESC LIMIT 200`).all(),
+    db.prepare(`${eventSelect} WHERE i.category = 'watch' ORDER BY e.id DESC LIMIT 120`).all(),
+    db.prepare(`${eventSelect} WHERE i.category = 'watch' AND e.event_type IN ('delisted','price_drop','price_up') ORDER BY e.id DESC LIMIT 120`).all(),
+    db.prepare(`${eventSelect} WHERE i.category = 'bag' ORDER BY e.id DESC LIMIT 120`).all(),
+    db.prepare(`${eventSelect} WHERE i.category = 'bag' AND e.event_type IN ('delisted','price_drop','price_up') ORDER BY e.id DESC LIMIT 180`).all(),
+  ];
+  const eventMap = new Map();
+  for (const list of eventBuckets) {
+    for (const row of list) eventMap.set(row.id, row);
+  }
+  const events = [...eventMap.values()].sort((a, b) => b.id - a.id);
   writeJson(path.join(DATA_OUT, 'events.json'), { events });
 
   // 5. 產出 msrp.json（Horoguides 聚合基準表 + 異動紀錄 + 歷史）
