@@ -42,15 +42,15 @@ async function main() {
     console.log('黃金完成:', summary.gold);
   }
 
-  // 3. 新錶原廠公價基準線 (Horoguides: PP / AP / Rolex)
+  // 3. 新錶原廠公價基準線 (Horoguides: PP / AP / Rolex / A. Lange & Söhne)
   if (!opts.only || opts.only === 'msrp') {
-    console.log('\n[3/5] 開始抓取 Horoguides 新錶官方公價基準線（Rolex / PP / AP）...');
+    console.log('\n[3/5] 開始抓取 Horoguides 新錶官方公價基準線（Rolex / PP / AP / 朗格）...');
     summary.msrp = await crawlHoroguidesMsrp(crawlDate);
   }
 
-  // 4. 名錶 (PP / AP / Rolex)
+  // 4. 名錶 (PP / AP / Rolex / A. Lange & Söhne)
   if (!opts.only || opts.only === 'watch') {
-    console.log('\n[4/5] 開始抓取 7 家名錶（永生、玩錶舍、名錶窩、名錶雷達站、玩錶人生、王永昌、好時計）...');
+    console.log('\n[4/5] 開始抓取 8 家名錶（永生、玩錶舍、名錶窩、名錶雷達站、玩錶人生、王永昌、好時計、鐘點站）...');
     summary.watches = await crawlAllWatches(crawlDate, ratesMap, opts.stores);
   }
 

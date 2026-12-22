@@ -71,8 +71,8 @@ export async function runWatchStoreCrawl({
       const brand = detail.brand || row.brand;
       const meta = parseWatchMetadata(brand, mergedTitle, specsText);
 
-      // 強制只保留 PP / AP / Rolex 整隻手錶（排除鑽框/鑽圈改裝件、錶節、錶盒等配件）
-      if (!['ROLEX', 'PATEK PHILIPPE', 'AUDEMARS PIGUET'].includes(meta.brand)) {
+      // 強制只保留 PP / AP / Rolex / A. Lange & Söhne 整隻手錶（排除鑽框/鑽圈改裝件、錶節、錶盒等配件）
+      if (!['ROLEX', 'PATEK PHILIPPE', 'AUDEMARS PIGUET', 'A. LANGE & SOHNE'].includes(meta.brand)) {
         return;
       }
       const checkPrice = detail.price !== undefined ? detail.price : row.price;

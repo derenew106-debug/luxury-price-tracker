@@ -7,6 +7,7 @@ const BRANDS = [
   { brand: 'ROLEX', slug: 'rolex' },
   { brand: 'PATEK PHILIPPE', slug: 'patek-philippe' },
   { brand: 'AUDEMARS PIGUET', slug: 'audemars-piguet' },
+  { brand: 'A. LANGE & SOHNE', slug: 'a-lange-s%C3%96hne' },
 ];
 
 function decodeHtmlEntities(s) {
@@ -45,6 +46,11 @@ function deriveModelBase(brand, rawName) {
     const m = s.match(/^(\d{4}(?:\/\d{1,3})?[A-Z]{0,2})/);
     if (m) return m[1];
     return s.replace(/-\d{3}$/, '');
+  }
+  if (brand === 'A. LANGE & SOHNE') {
+    const m = s.match(/(\d{3}\.\d{3})/);
+    if (m) return m[1];
+    return s.split('/')[0].split(' ')[0];
   }
   // ROLEX
   const m = s.match(/^(\d{4,6}[A-Z]{0,5})/);

@@ -8,6 +8,7 @@ const BRANDS = [
   { id: 231, brand: 'ROLEX' },
   { id: 220, brand: 'PATEK PHILIPPE' },
   { id: 8, brand: 'AUDEMARS PIGUET' },
+  { id: 5, brand: 'A. LANGE & SOHNE' },
 ];
 
 /**

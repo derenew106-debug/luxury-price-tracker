@@ -8,6 +8,7 @@ const CATS = [
   { cat: 47, brand: 'ROLEX' },
   { cat: 41, brand: 'PATEK PHILIPPE' },
   { cat: 2, brand: 'AUDEMARS PIGUET' },
+  { cat: 132, brand: 'A. LANGE & SOHNE' },
 ];
 
 /**

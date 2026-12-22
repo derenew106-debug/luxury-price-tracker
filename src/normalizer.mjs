@@ -11,6 +11,7 @@ export function normalizeWatchBrand(text) {
   if (/ROLEX|勞力士|ロレックス/.test(s)) return 'ROLEX';
   if (/PATEK\s*PHILIPPE|百達翡麗|百逹翡麗|\bPP\b|パテック/.test(s)) return 'PATEK PHILIPPE';
   if (/AUDEMARS\s*PIGUET|愛彼|\bAP\b|オーデマ/.test(s)) return 'AUDEMARS PIGUET';
+  if (/A\.?\s*LANGE|LANGE\s*\.?\s*&\s*\.?\s*S[OÖ]HNE|朗格|蘭格|ランゲ/.test(s)) return 'A. LANGE & SOHNE';
   return null;
 }
 
@@ -58,6 +59,21 @@ const WATCH_SERIES_RULES = [
   [/ELLIPSE/i, 'Golden Ellipse'],
   [/GRAND\s*COMPLICATIONS|超級複雜|萬年曆|三問/i, 'Grand Complications'],
   [/COMPLICATIONS|複雜功能|年曆|世界時間/i, 'Complications'],
+  // A. Lange & Söhne
+  [/ODYSSEUS|奧德修斯/i, 'Odysseus'],
+  [/ZEITWERK|貓頭鷹/i, 'Zeitwerk'],
+  [/DATOGRAPH/i, 'Datograph'],
+  [/TRIPLE\s*SPLIT/i, 'Triple Split'],
+  [/DOUBLE\s*SPLIT/i, 'Double Split'],
+  [/TOURBOGRAPH/i, 'Tourbograph'],
+  [/RICHARD\s*LANGE|理查朗格/i, 'Richard Lange'],
+  [/GRAND\s*LANGE\s*1/i, 'Grand Lange 1'],
+  [/LITTLE\s*LANGE\s*1/i, 'Little Lange 1'],
+  [/LANGE\s*1\b|朗格\s*1/i, 'Lange 1'],
+  [/LANGE\s*31\b/i, 'Lange 31'],
+  [/SAXONIA|薩克森/i, 'Saxonia'],
+  [/\b1815\b/i, '1815'],
+  [/CABARET/i, 'Cabaret'],
 ];
 
 const DIAL_RULES = [
@@ -138,6 +154,19 @@ export function extractWatchModel(brand, text) {
       if (candidate) {
         modelRef = candidate;
         modelBase = candidate.replace(/-\d{4}$/, '');
+      }
+    }
+  } else if (brand === 'A. LANGE & SOHNE') {
+    // 例：139.032, 148.038, 142.031, 363.179, 405.035, 191.032, 101.021, 139.032F, LS1394AA
+    const dotted = s.match(/\b(\d{3}\.\d{3}[A-Z]?)\b/i);
+    if (dotted) {
+      modelRef = dotted[1].toUpperCase();
+      modelBase = modelRef.replace(/[A-Z]$/, '');
+    } else {
+      const ls = s.match(/\b(LS(?:LS)?\d{3,4}[A-Z]{2})\b/i);
+      if (ls) {
+        modelRef = ls[1].toUpperCase();
+        modelBase = modelRef;
       }
     }
   }
@@ -280,12 +309,12 @@ export function isNonWatchItem(title, specsText = '', priceTwd = null) {
   if (/單售\s*.*(?:鑽框|鑽圈|錶框|錶圈|外圈|錶耳|錶帶|錶扣|錶節|錶盒|面盤|字面|指針)/i.test(t)) {
     return true;
   }
-  // 2. 明確錶節、錶盒、收納盒、上鍊盒、搖錶器、單獨配件
-  if (/微雕錶節|單賣錶節|原廠錶節|錶節$|手錶收藏盒|隨身攜帶錶盒|便攜錶盒|旅行單?錶盒|收納錶盒|自動上鍊盒|搖錶器/i.test(t)) {
+  // 2. 明確錶節、錶盒、收納盒、上鍊盒、搖錶器、單獨配件、配飾袖扣
+  if (/微雕錶節|單賣錶節|原廠錶節|錶節$|手錶收藏盒|隨身攜帶錶盒|便攜錶盒|旅行單?錶盒|收納錶盒|自動上鍊盒|搖錶器|袖扣|領帶夾|配飾系列|ACCESSORIES|CUFFLINKS/i.test(t)) {
     return true;
   }
   // 3. 標題主體開頭即為零件／配件名詞
-  if (/^(?:ROLEX|勞力士|PP|百達翡麗|PATEK\s*PHILIPPE|AP|愛彼|AUDEMARS\s*PIGUET|原廠|全新|二手|\s)*(?:錶節|錶盒|收藏盒|便攜錶盒|旅行錶盒|錶帶|皮帶|膠帶|鋼帶|錶扣|摺疊扣|針扣|鑽框|鑽圈|錶圈|外圈|面盤|字面|指針|龍頭|錶冠)/i.test(t)) {
+  if (/^(?:ROLEX|勞力士|PP|百達翡麗|PATEK\s*PHILIPPE|AP|愛彼|AUDEMARS\s*PIGUET|A\.?\s*LANGE(?:\s*&\s*S[OÖ]HNE)?|朗格|原廠|全新|二手|\s)*(?:錶節|錶盒|收藏盒|便攜錶盒|旅行錶盒|錶帶|皮帶|膠帶|鋼帶|錶扣|摺疊扣|針扣|鑽框|鑽圈|錶圈|外圈|面盤|字面|指針|龍頭|錶冠)/i.test(t)) {
     return true;
   }
   // 4. 規格明確寫「適用於 ... 套件」或極低價 (<25,000 TWD) 的非整錶配件

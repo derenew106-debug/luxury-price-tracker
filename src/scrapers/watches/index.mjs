@@ -5,6 +5,7 @@ import { crawlRdwatch } from './rdwatch.mjs';
 import { crawlWatchlife } from './watchlife.mjs';
 import { crawlWatchart } from './watchart.mjs';
 import { crawlGoodtimezone } from './goodtimezone.mjs';
+import { crawlHourstack } from './hourstack.mjs';
 
 export const WATCH_SCRAPERS = {
   egps: crawlEgps,
@@ -14,6 +15,7 @@ export const WATCH_SCRAPERS = {
   watchlife: crawlWatchlife,
   watchart: crawlWatchart,
   goodtimezone: crawlGoodtimezone,
+  hourstack: crawlHourstack,
 };
 
 export async function crawlAllWatches(crawlDate, ratesMap, onlyStores = null) {

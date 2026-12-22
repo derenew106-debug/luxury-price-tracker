@@ -135,7 +135,7 @@ async function loadOverview() {
   const evtCnt = (t) => data.todayEvents.find((e) => e.event_type === t)?.cnt || 0;
 
   $('overviewKpis').innerHTML = `
-    <div class="kpi"><div class="label">名錶在架數量 (PP/AP/Rolex)</div><div class="value">${wActive.toLocaleString()}</div><div class="sub">累計下架/售出：${wGone.toLocaleString()} 隻</div></div>
+    <div class="kpi"><div class="label">名錶在架數量 (PP/AP/Rolex/朗格)</div><div class="value">${wActive.toLocaleString()}</div><div class="sub">累計下架/售出：${wGone.toLocaleString()} 隻</div></div>
     <div class="kpi"><div class="label">新錶公價基準 (Horoguides)</div><div class="value" style="color:var(--blue)">${(data.msrpStats?.total || 0).toLocaleString()}</div><div class="sub">有標價 ${(data.msrpStats?.priced || 0).toLocaleString()} 款 ｜ 現行 ${(data.msrpStats?.current_cnt || 0).toLocaleString()} 款</div></div>
     <div class="kpi"><div class="label">精品包在架數量 (Hermès/Chanel)</div><div class="value">${bActive.toLocaleString()}</div><div class="sub">累計下架/售出：${bGone.toLocaleString()} 個</div></div>
     <div class="kpi"><div class="label">最近一日異動 (${esc(data.latestEventDate)})</div><div class="value" style="color:var(--gold)">+${evtCnt('new')} / -${evtCnt('delisted')}</div><div class="sub">降價 ${evtCnt('price_drop')} ｜ 漲價 ${evtCnt('price_up')}</div></div>
@@ -291,6 +291,7 @@ const BRAND_LABELS = {
   ROLEX: 'ROLEX 勞力士',
   'PATEK PHILIPPE': 'PATEK PHILIPPE 百達翡麗',
   'AUDEMARS PIGUET': 'AUDEMARS PIGUET 愛彼',
+  'A. LANGE & SOHNE': 'A. LANGE & SÖHNE 朗格',
   HERMES: 'HERMES 愛馬仕',
   CHANEL: 'CHANEL 香奈兒',
 };
@@ -300,6 +301,14 @@ const WATCH_SERIES_LABELS = {
   Daytona: 'Daytona 迪通拿',
   Datejust: 'Datejust 日志型',
   'GMT-Master II': 'GMT-Master II 格林威治',
+  'Lange 1': 'Lange 1 朗格一號',
+  'Grand Lange 1': 'Grand Lange 1',
+  Zeitwerk: 'Zeitwerk 貓頭鷹',
+  Datograph: 'Datograph',
+  Odysseus: 'Odysseus 奧德修斯',
+  Saxonia: 'Saxonia 薩克森',
+  '1815': '1815',
+  'Richard Lange': 'Richard Lange 理查朗格',
   'Yacht-Master': 'Yacht-Master 遊艇名仕',
   'Yacht-Master II': 'Yacht-Master II 遊艇二號',
   'Day-Date': 'Day-Date 星期日曆',
