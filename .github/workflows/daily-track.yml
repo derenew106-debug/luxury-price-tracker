@@ -11,6 +11,7 @@ on:
       - 'public/**'
       - 'src/build-pages.mjs'
       - 'data/tracker.sqlite'
+      - '.github/workflows/daily-track.yml'
   workflow_dispatch:
     inputs:
       only:
@@ -99,6 +100,24 @@ jobs:
         env:
           TZ: Asia/Taipei
         run: node src/build-pages.mjs
+
+      - name: 檢出《珠寶鑑定法典》原始碼並建置至 /codex/
+        uses: actions/checkout@v4
+        with:
+          repository: derenew106-debug/jewelry-codex
+          ref: main
+          path: _jewelry-codex
+
+      - name: 建置《珠寶鑑定法典》靜態檔案整合至 dist-pages/codex
+        working-directory: _jewelry-codex
+        env:
+          STATIC_EXPORT: '1'
+          NEXT_PUBLIC_BASE_PATH: '/luxury-price-tracker/codex'
+        run: |
+          npm ci
+          npx next build
+          rm -rf ../dist-pages/codex
+          cp -r out ../dist-pages/codex
 
       - name: 設定 GitHub Pages
         uses: actions/configure-pages@v5
