@@ -79,6 +79,7 @@ function initSchema(db) {
       leather TEXT,
       hardware TEXT,
       stamp TEXT,
+      bag_year TEXT,
       -- Common condition & pricing
       condition TEXT,
       accessories TEXT,
@@ -190,6 +191,13 @@ function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_msrp_brand_ref ON watch_msrp(brand, model_ref);
     CREATE INDEX IF NOT EXISTS idx_msrp_hist ON watch_msrp_history(msrp_id, crawl_date);
   `);
+
+  // 既有資料庫自動遷移：補上 bag_year 欄位與索引
+  const itemCols = db.prepare(`PRAGMA table_info(items)`).all().map((c) => c.name);
+  if (!itemCols.includes('bag_year')) {
+    db.exec(`ALTER TABLE items ADD COLUMN bag_year TEXT;`);
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_items_bag_year ON items(category, bag_year);`);
 }
 
 export function upsertGoldPrice(row) {
@@ -273,7 +281,7 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
         category, store_key, store_name, external_id, serial_no, brand, title, url,
         image_url, local_image,
         model_ref, model_base, series, dial, watch_year, case_size, material,
-        bag_model, bag_size, color, color_norm, leather, hardware, stamp,
+        bag_model, bag_size, color, color_norm, leather, hardware, stamp, bag_year,
         condition, accessories, compare_key,
         currency, latest_price, latest_price_twd, price_note,
         status, first_seen_date, last_seen_date, delisted_date, detail_fetched, raw_specs, updated_at
@@ -281,7 +289,7 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?
@@ -293,7 +301,7 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
       item.model_ref || null, item.model_base || null, item.series || null, item.dial || null,
       item.watch_year || null, item.case_size || null, item.material || null,
       item.bag_model || null, item.bag_size || null, item.color || null, item.color_norm || null,
-      item.leather || null, item.hardware || null, item.stamp || null,
+      item.leather || null, item.hardware || null, item.stamp || null, item.bag_year || null,
       item.condition || null, item.accessories || null, item.compare_key || null,
       item.currency || 'TWD', item.latest_price ?? null, priceTwd, item.price_note || null,
       status, crawlDate, crawlDate, status === 'sold' ? crawlDate : null,
@@ -349,7 +357,7 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
         serial_no = ?, brand = ?, title = ?, url = ?,
         image_url = ?, local_image = ?,
         model_ref = ?, model_base = ?, series = ?, dial = ?, watch_year = ?, case_size = ?, material = ?,
-        bag_model = ?, bag_size = ?, color = ?, color_norm = ?, leather = ?, hardware = ?, stamp = ?,
+        bag_model = ?, bag_size = ?, color = ?, color_norm = ?, leather = ?, hardware = ?, stamp = ?, bag_year = ?,
         condition = ?, accessories = ?, compare_key = ?,
         currency = ?, latest_price = ?, latest_price_twd = ?, price_note = ?,
         status = ?, last_seen_date = ?, delisted_date = ?, detail_fetched = ?, raw_specs = ?, updated_at = ?
@@ -375,6 +383,7 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
       pick(item.leather, existing.leather),
       pick(item.hardware, existing.hardware),
       pick(item.stamp, existing.stamp),
+      pick(item.bag_year, existing.bag_year),
       pick(item.condition, existing.condition),
       pick(item.accessories, existing.accessories),
       pick(item.compare_key, existing.compare_key),

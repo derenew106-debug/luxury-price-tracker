@@ -432,25 +432,173 @@ const COLOR_NORM_RULES = [
 ];
 
 const LEATHER_RULES = [
+  // 珍稀皮革（優先判定，避免鱷魚/鴕鳥/蜥蜴拼牛皮時被誤歸為小牛皮）
+  [/CROCODILE|ALLIGATOR|クロコ|アリゲーター|ニロティカス|ポロサス|鱷魚皮|短吻鱷|尼羅鱷|灣鱷/i, '鱷魚皮'],
+  [/OSTRICH|オーストリッチ|鴕鳥皮/i, '鴕鳥皮'],
+  [/LIZARD|リザード|蜥蜴皮/i, '蜥蜴皮'],
+  // 愛馬仕核心經典皮種
   [/TOGO|トゴ/i, 'Togo'],
   [/EPSOM|エプソン/i, 'Epsom'],
   [/CLEMENCE|トリヨンクレマンス|クレマンス/i, 'Clemence'],
   [/SWIFT|スイフト/i, 'Swift'],
-  [/CHEVRE|シェーブル|シェブル|山羊皮/i, 'Chevre 山羊皮'],
+  [/CHEVRE|シェーブル|シェブル|シャムキラ|シャムキライト|コロマンデル|山羊皮/i, 'Chevre 山羊皮'],
   [/BOX\s*CALF|ボックスカーフ|BOX皮/i, 'Box Calf'],
-  [/EVERCOLOR|エヴァーカラー/i, 'Evercolor'],
+  [/EVERCOLOR|エヴァーカラー|エバーカラー/i, 'Evercolor'],
+  [/EVERGRAIN|エヴァーグレイン|エバーグレイン/i, 'Evergrain'],
+  [/EVERCALF|エヴァーカーフ|エバーカーフ|エヴァカーフ/i, 'Evercalf'],
   [/NEGONDA|ネゴンダ/i, 'Negonda'],
   [/BARENIA|バレニア|福寶馬鞍皮/i, 'Barenia'],
-  [/OSTRICH|オーストリッチ|鴕鳥皮/i, '鴕鳥皮'],
-  [/LIZARD|リザード|蜥蜴皮/i, '蜥蜴皮'],
-  [/CROCODILE|ALLIGATOR|クロコ|アリゲーター|鱷魚皮|短吻鱷|尼羅鱷|灣鱷/i, '鱷魚皮'],
-  [/CAVIAR|キャビアスキン|荔枝紋|顆粒小牛皮/i, 'Caviar 荔枝牛皮'],
-  [/LAMBSKIN|ラムスキン|小羊皮|羊皮/i, 'Lambskin 羊皮'],
-  [/CALFSKIN|カーフスキン|牛皮|小牛皮/i, '小牛皮'],
+  [/COURCHEVEL|クシュベル/i, 'Courchevel'],
+  [/ARDENNES|アルデンヌ/i, 'Ardennes'],
+  [/MADAME|マダム/i, 'Madame'],
+  [/COUNTRY|カントリー/i, 'Country'],
+  [/FJORD|フィヨルド/i, 'Fjord'],
+  [/GULLIVER|ガリバー/i, 'Gulliver'],
+  [/TADELAKT|タデラクト|ダテラクト/i, 'Tadelakt'],
+  [/MAURICE|トリヨンモーリス|モーリス/i, 'Maurice'],
+  [/NOVILLO|トリヨンノヴィーヨ|トリヨンノビーヨ|ノヴィーヨ/i, 'Novillo'],
+  [/CHAMONIX|シャモニー/i, 'Chamonix'],
+  [/BUTLER|バトラー/i, 'Butler'],
+  [/VIBRATO|ヴィブラート|ヴィヴラート/i, 'Vibrato'],
+  [/DALMATIAN|ダルメシアン/i, 'Dalmatian'],
+  // 香奈兒與通用皮種
+  [/CAVIAR|キャビアスキン|グレインドカーフ|荔枝紋|顆粒小牛皮/i, 'Caviar 荔枝牛皮'],
+  [/LAMBSKIN|ラムスキン|アニョーミロ|(?:^|\s)ラム(?:\s|$)|小羊皮|羊皮|羊革/i, 'Lambskin 羊皮'],
+  [/PATENT|パテント|エナメル|漆皮/i, '漆皮 (Patent)'],
+  [/DOBLIS|ドブリス|SUEDE|スエード|スウェード|麂皮/i, '麂皮 (Suede/Doblis)'],
+  // 帆布與織物（放在愛馬仕主要皮革之後，但優先於泛稱小牛皮，讓 Toile+Vache 歸入帆布拼皮）
   [/TWEED|ツイード|斜紋軟呢|毛呢/i, '斜紋軟呢'],
+  [/FELT|フェルト|毛氈/i, '毛氈 (Felt)'],
   [/DENIM|デニム|牛仔/i, '牛仔布'],
-  [/CANVAS|キャンバス|帆布|TOILE/i, '帆布'],
+  [/CANVAS|キャンバス|帆布|TOILE|トワル|ファブリック|コットン|セルロース/i, '帆布'],
+  [/SILK|シルク|絲綢/i, '絲綢'],
+  // 泛稱牛皮／其他小牛皮
+  [/CALFSKIN|カーフスキン|カーフ|ヴァッシュ|ブッフル|ヴォリュプト|ヴォーグレネ|ヴィランドリー|ジョナサン|シッキム|ソンブレロ|トロイカ|デルマ|シェリ|リセ|リエージュ|タウリヨン|TAURILLON|牛皮|小牛皮|牛革/i, '小牛皮'],
+  [/エキゾチックレザー/i, '珍稀皮革'],
 ];
+
+export function normalizeBagLeather(text, fallbackRaw = null) {
+  const s = String(text || '');
+  for (const [re, name] of LEATHER_RULES) {
+    if (re.test(s)) return name;
+  }
+  if (fallbackRaw) {
+    const raw = String(fallbackRaw).trim();
+    if (!raw || /^(?:レザー|その他|925|シルバー925|SV925)/i.test(raw) || raw.length > 24) {
+      return /レザー|革|皮革/i.test(raw) ? '其他皮革' : null;
+    }
+    return raw;
+  }
+  return null;
+}
+
+export const HERMES_MODERN_STAMP_YEAR = {
+  T: 2015, X: 2016, A: 2017, C: 2018, D: 2019, Y: 2020,
+  Z: 2021, U: 2022, B: 2023, W: 2024, K: 2025, G: 2026,
+};
+
+// 香奈兒雷標 8 碼前兩碼 / 7 碼首碼對應出廠代表年份（業內通用對照表）
+const CHANEL_SERIAL_PREFIX_YEAR = {
+  31: '2021', 30: '2020', 29: '2020', 28: '2019', 27: '2019',
+  26: '2018', 25: '2018', 24: '2017', 23: '2017', 22: '2016',
+  21: '2015', 20: '2014', 19: '2014', 18: '2013', 17: '2012',
+  16: '2012', 15: '2011', 14: '2010', 13: '2009', 12: '2008',
+  11: '2007', 10: '2005',
+};
+const CHANEL_7DIGIT_YEAR = {
+  9: '2004', 8: '2003', 7: '2002', 6: '2000',
+  5: '1998', 4: '1996', 3: '1994', 2: '1992', 1: '1990',
+};
+
+/**
+ * 依精品包品牌、刻印/序號、標題規格精準推算年份（供查詢篩選用）
+ * - Hermès：回傳西元 4 碼字串（如 '2026'、'2025'、'2014'、'1996'）
+ * - Chanel：晶片／隨機碼回傳 '2021+ (晶片款)'；雷標序號回傳西元 4 碼字串（如 '2021'、'2020'）
+ */
+export function extractBagYear(brand, stamp, text = '') {
+  const s = String(stamp || '').trim();
+  const maxYear = new Date().getFullYear() + 1;
+  const isValidYear = (y) => {
+    const n = Number(y);
+    return n >= 1970 && n <= maxYear;
+  };
+
+  if (brand === 'HERMES') {
+    if (s && s !== '-' && !/不鮮明|不明|^S$/i.test(s)) {
+      // 1. 明確含製造年份（如 K刻印（2025年製造）、G刻印（2026年頃製造）、□L刻印（2008年製造））
+      const mExplicit = s.match(/((?:19|20)\d{2})\s*年/);
+      if (mExplicit && isValidYear(mExplicit[1])) return mExplicit[1];
+
+      // 2. □A~□R（含誤打成中文字「口J」的情況）
+      const mSq = s.match(/[□口]\s*([A-R])/i);
+      if (mSq) {
+        return String(1997 + (mSq[1].toUpperCase().charCodeAt(0) - 65));
+      }
+
+      // 3. ○A~○Z
+      const mCi = s.match(/○\s*([A-Z])/i);
+      if (mCi) {
+        return String(1971 + (mCi[1].toUpperCase().charCodeAt(0) - 65));
+      }
+
+      // 4. 單字母刻印：G刻 / K刻 / R刻 / W刻印
+      const mPlain = s.match(/^([A-Z])\s*刻印?$/i);
+      if (mPlain) {
+        const ch = mPlain[1].toUpperCase();
+        if (HERMES_MODERN_STAMP_YEAR[ch]) return String(HERMES_MODERN_STAMP_YEAR[ch]);
+        const code = ch.charCodeAt(0);
+        if (code >= 65 && code <= 82) return String(1997 + (code - 65));
+      }
+
+      // 5. 2015 年起現代完整工匠刻印（如 GPI407MN、KPY256IH、TS006AU）
+      const mCraft = s.match(/^([TXACDYZUBWKG])[A-Z]{1,2}\d{3,4}[A-Z]{2}$/i);
+      if (mCraft) {
+        const yr = HERMES_MODERN_STAMP_YEAR[mCraft[1].toUpperCase()];
+        if (yr) return String(yr);
+      }
+    }
+
+    // 6. Fallback：從標題／規格抓「2024年製造」等明確西元年
+    const mTxt = String(text || '').match(/(20[0-2]\d|19[7-9]\d)\s*年(?:頃)?(?:製造|製|購入|購買|限定)/);
+    if (mTxt && isValidYear(mTxt[1])) return mTxt[1];
+    return null;
+  }
+
+  if (brand === 'CHANEL') {
+    if (s) {
+      // 1. 明確晶片款或 8 碼隨機英數混合晶片碼（須同時含英文字母與數字）
+      if (/晶片|ランダム|隨機|RFID|MICROCHIP/i.test(s)) return '2021+ (晶片款)';
+      if (/^[A-Z0-9]{8}$/i.test(s) && /[A-Z]/i.test(s) && /\d/.test(s)) return '2021+ (晶片款)';
+
+      // 2. 兩碼開頭（例：31開、30開、25開、13開）
+      const mKai = s.match(/^(\d{2})開$/);
+      if (mKai && CHANEL_SERIAL_PREFIX_YEAR[Number(mKai[1])]) {
+        return CHANEL_SERIAL_PREFIX_YEAR[Number(mKai[1])];
+      }
+
+      // 3. 8 位純數字雷標序號（例：31665954 → 31開）
+      if (/^\d{8}$/.test(s)) {
+        const prefix = Number(s.slice(0, 2));
+        if (CHANEL_SERIAL_PREFIX_YEAR[prefix]) return CHANEL_SERIAL_PREFIX_YEAR[prefix];
+      }
+
+      // 4. 7 位純數字雷標序號（例：9556459 → 9開）
+      if (/^\d{7}$/.test(s)) {
+        const first = Number(s[0]);
+        if (CHANEL_7DIGIT_YEAR[first]) return CHANEL_7DIGIT_YEAR[first];
+      }
+    }
+
+    // 5. Fallback：從標題／規格抓晶片關鍵字、開頭或限定年份
+    const t = String(text || '');
+    if (/晶片款|隨機碼|ランダム品番|ICチップ|MICROCHIP/i.test(t)) return '2021+ (晶片款)';
+    const mYearTxt = t.match(/(20[0-2]\d|19[8-9]\d)\s*年(?:クルーズ|限定|春夏|秋冬|製造|購入|購買|コレクション)/);
+    if (mYearTxt && isValidYear(mYearTxt[1])) return mYearTxt[1];
+    return null;
+  }
+
+  return null;
+}
 
 const HARDWARE_RULES = [
   [/SO\s*BLACK|黑扣|黑色五金|ブラック金具|ソーブラック/i, '黑扣 (So Black)'],
@@ -572,15 +720,8 @@ export function parseBagMetadata(brand, title, specsText = '', explicit = {}) {
   const colorNorm = normalizeBagColor(rawColor || combined);
   const color = rawColor || colorNorm;
 
-  let leather = null;
   const leatherSearch = `${explicit.leather || ''} ${title || ''} ${specsText || ''}`;
-  for (const [re, name] of LEATHER_RULES) {
-    if (re.test(leatherSearch)) {
-      leather = name;
-      break;
-    }
-  }
-  if (!leather && explicit.leather) leather = explicit.leather;
+  const leather = normalizeBagLeather(leatherSearch, explicit.leather || null);
 
   let hardware = null;
   const hwSearch = `${explicit.hardware || ''} ${title || ''} ${specsText || ''}`;
@@ -593,6 +734,7 @@ export function parseBagMetadata(brand, title, specsText = '', explicit = {}) {
   if (!hardware && explicit.hardware) hardware = explicit.hardware;
 
   const stamp = explicit.stamp || extractBagStamp(resolvedBrand, combined);
+  const bagYear = explicit.bag_year || extractBagYear(resolvedBrand, stamp, combined);
   const condition = explicit.condition || extractBagCondition(combined);
   const accessories = explicit.accessories || null;
 
@@ -609,6 +751,7 @@ export function parseBagMetadata(brand, title, specsText = '', explicit = {}) {
     leather,
     hardware,
     stamp,
+    bag_year: bagYear,
     condition,
     accessories,
     compare_key: compareKey,

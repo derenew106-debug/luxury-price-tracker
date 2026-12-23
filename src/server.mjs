@@ -352,6 +352,7 @@ function handleFilters(url) {
       addEq('color_norm', 'color_norm', p.get('color_norm'));
       addEq('leather', 'leather', p.get('leather'));
       addEq('hardware', 'hardware', p.get('hardware'));
+      addEq('year', 'bag_year', p.get('year'));
     }
     return { sql: where.join(' AND '), args };
   };
@@ -392,12 +393,13 @@ function handleFilters(url) {
   }
   return {
     stores,
-    brands: facet('brand', ['brand', 'bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
-    bag_models: facet('bag_model', ['bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
+    brands: facet('brand', ['brand', 'bag_model', 'bag_size', 'color_norm', 'leather', 'hardware', 'year']),
+    bag_models: facet('bag_model', ['bag_model', 'bag_size', 'color_norm', 'leather', 'hardware', 'year']),
     bag_sizes: facet('bag_size', ['bag_size']),
     colors: facet('color_norm', ['color_norm']),
     leathers: facet('leather', ['leather']),
     hardwares: facet('hardware', ['hardware']),
+    years: facet('bag_year', ['year'], true),
   };
 }
 
@@ -419,7 +421,11 @@ function handleItems(url) {
   eq('store', 'store_key');
   eq('brand', 'brand');
   eq('dial', 'dial');
-  eq('year', 'watch_year');
+  const yearParam = p.get('year');
+  if (yearParam && yearParam !== 'all') {
+    where.push(p.get('category') === 'bag' ? 'bag_year = ?' : 'watch_year = ?');
+    args.push(yearParam);
+  }
   eq('series', 'series');
   eq('model_base', 'model_base');
   eq('bag_model', 'bag_model');
@@ -443,9 +449,10 @@ function handleItems(url) {
     where.push(`(
       title LIKE ? OR model_ref LIKE ? OR model_base LIKE ? OR serial_no LIKE ?
       OR dial LIKE ? OR bag_model LIKE ? OR color LIKE ? OR color_norm LIKE ? OR leather LIKE ?
+      OR stamp LIKE ? OR bag_year LIKE ?
     )`);
     const like = `%${q}%`;
-    for (let i = 0; i < 9; i++) args.push(like);
+    for (let i = 0; i < 11; i++) args.push(like);
   }
 
   const sortMap = {
@@ -649,9 +656,11 @@ function handleCompareBags(url) {
   const brand = p.get('brand');
   const bagModel = (p.get('bag_model') || '').trim();
   const bagSize = (p.get('bag_size') || '').trim();
+  const view = (p.get('view') || '').trim();
   const colorNorm = p.get('color_norm');
   const leather = p.get('leather');
   const hardware = p.get('hardware');
+  const year = p.get('year');
   const splitColor = p.get('split_color') || 'bk';
   const status = p.get('status') || 'active';
   const q = (p.get('q') || '').trim();
@@ -673,14 +682,19 @@ function handleCompareBags(url) {
     where.push('hardware = ?');
     args.push(hardware);
   }
+  if (year && year !== 'all') {
+    where.push('bag_year = ?');
+    args.push(year);
+  }
   if (q) {
-    where.push(`(bag_model LIKE ? OR bag_size LIKE ? OR color LIKE ? OR color_norm LIKE ? OR leather LIKE ? OR title LIKE ?)`);
+    where.push(`(bag_model LIKE ? OR bag_size LIKE ? OR color LIKE ? OR color_norm LIKE ? OR leather LIKE ? OR stamp LIKE ? OR bag_year LIKE ? OR title LIKE ?)`);
     const like = `%${q}%`;
-    args.push(like, like, like, like, like, like);
+    args.push(like, like, like, like, like, like, like, like);
   }
 
-  // 指定單一包款（與尺寸、顏色）-> 回傳 5 站橫向並排矩陣
-  if (bagModel) {
+  // 指定單一包款進入並排矩陣（view=detail，或未指定 view 且傳入具體 bag_model 時向下相容）
+  const isDetail = view === 'detail' || (view !== 'summary' && bagModel && bagModel !== 'all');
+  if (isDetail && bagModel && bagModel !== 'all') {
     const baseWhere = [...where, 'bag_model = ?'];
     const baseArgs = [...args, bagModel];
 
@@ -744,7 +758,15 @@ function handleCompareBags(url) {
     };
   }
 
-  // 摘要列表模式：若篩選特定顏色先套用
+  // 摘要列表模式：若篩選特定款式、尺寸、顏色先套用
+  if (bagModel && bagModel !== 'all') {
+    where.push('bag_model = ?');
+    args.push(bagModel);
+  }
+  if (bagSize && bagSize !== 'all' && bagSize !== '__ANY__') {
+    where.push(`COALESCE(bag_size, '') = ?`);
+    args.push(bagSize === 'STD' ? '' : bagSize);
+  }
   if (colorNorm && colorNorm !== 'all') {
     if (colorNorm === '未標示顏色') where.push(`(color_norm IS NULL OR color_norm = '')`);
     else {

@@ -224,7 +224,7 @@ async function buildPages() {
   const bagCols = `
     id, category, store_key, store_name, external_id, serial_no, brand, title, url,
     image_url, local_image, bag_model, bag_size, color, color_norm, leather, hardware,
-    stamp, condition, accessories, compare_key, currency, latest_price, latest_price_twd,
+    stamp, bag_year, condition, accessories, compare_key, currency, latest_price, latest_price_twd,
     price_note, status, first_seen_date, last_seen_date, delisted_date, updated_at
   `;
   const watches = db.prepare(`SELECT ${watchCols} FROM items WHERE category = 'watch' ORDER BY first_seen_date DESC, id DESC`).all();

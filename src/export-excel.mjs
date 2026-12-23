@@ -31,6 +31,11 @@ function formatHermesStamp(stamp, brand) {
     const code = ch.charCodeAt(0);
     if (code >= 65 && code <= 82) return `□${ch}刻 (${1997 + (code - 65)}年)`;
   }
+  const craft = s.match(/^([TXACDYZUBWKG])[A-Z]{1,2}\d{3,4}[A-Z]{2}$/i);
+  if (craft) {
+    const ch = craft[1].toUpperCase();
+    if (HERMES_MODERN_STAMP_YEAR[ch]) return `${ch}刻 (${HERMES_MODERN_STAMP_YEAR[ch]}年)`;
+  }
   return s;
 }
 
@@ -209,7 +214,8 @@ export async function buildExcelWorkbook() {
     { header: '原色描述', key: 'color', width: 22 },
     { header: '皮革/材質', key: 'leather', width: 16 },
     { header: '五金', key: 'hardware', width: 14 },
-    { header: '刻印/序號', key: 'stamp', width: 12 },
+    { header: '刻印/序號', key: 'stamp', width: 16 },
+    { header: '年份', key: 'bag_year', width: 14 },
     { header: '使用狀況', key: 'condition', width: 14 },
     { header: '配件狀況', key: 'accessories', width: 22 },
     { header: '原幣別', key: 'currency', width: 8 },

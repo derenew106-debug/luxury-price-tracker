@@ -30,13 +30,45 @@ const HERMES_MODERN_STAMP_YEAR = {
   Z: 2021, U: 2022, B: 2023, W: 2024, K: 2025, G: 2026,
 };
 
-function formatHermesStamp(stamp, brand) {
-  if (!stamp) return '';
-  if (brand && brand !== 'HERMES') return String(stamp);
-  const s = String(stamp).trim();
+const HERMES_YEAR_TO_STAMP = (() => {
+  const m = {};
+  for (const [k, y] of Object.entries(HERMES_MODERN_STAMP_YEAR)) m[String(y)] = `${k}刻`;
+  for (let i = 0; i <= 17; i++) m[String(1997 + i)] = `□${String.fromCharCode(65 + i)}刻`;
+  for (let i = 0; i <= 25; i++) m[String(1971 + i)] = `○${String.fromCharCode(65 + i)}刻`;
+  return m;
+})();
+
+function formatBagYearOption(year, selectedBrand = 'all') {
+  const y = String(year || '').trim();
+  if (!y) return '';
+  if (y === '2021+ (晶片款)') {
+    return selectedBrand === 'CHANEL' ? '2021年+ (晶片款)' : '2021年+ (Chanel 晶片款)';
+  }
+  if (/^\d{4}$/.test(y)) {
+    if (selectedBrand !== 'CHANEL' && HERMES_YEAR_TO_STAMP[y]) {
+      return `${y}年 (${HERMES_YEAR_TO_STAMP[y]})`;
+    }
+    return `${y}年`;
+  }
+  return y;
+}
+
+function formatHermesStamp(stamp, brand, bagYear = null) {
+  const s = stamp ? String(stamp).trim() : '';
+  if (!s) return bagYear ? (/^\d{4}$/.test(String(bagYear)) ? `${bagYear}年` : String(bagYear)) : '';
+  if (brand === 'CHANEL') {
+    if (/晶片|ランダム|隨機|RFID|MICROCHIP/i.test(s) || (/^[A-Z0-9]{8}$/i.test(s) && /[A-Z]/i.test(s) && /\d/.test(s))) {
+      return s === '晶片款' ? '晶片款 (2021年+)' : `晶片款 ${s} (2021年+)`;
+    }
+    if (bagYear && /^\d{4}$/.test(String(bagYear))) {
+      return `${s} (約${bagYear}年)`;
+    }
+    return s;
+  }
+  if (brand && brand !== 'HERMES') return s;
   const existYear = s.match(/([□○]?\s*[A-Z])\s*刻印?[^\d]*((?:19|20)\d{2})\s*年/i);
   if (existYear) return `${existYear[1].replace(/\s+/g, '').toUpperCase()}刻 (${existYear[2]}年)`;
-  const sq = s.match(/□\s*([A-R])/i);
+  const sq = s.match(/[□口]\s*([A-R])/i);
   if (sq) {
     const ch = sq[1].toUpperCase();
     return `□${ch}刻 (${1997 + (ch.charCodeAt(0) - 65)}年)`;
@@ -53,7 +85,12 @@ function formatHermesStamp(stamp, brand) {
     const code = ch.charCodeAt(0);
     if (code >= 65 && code <= 82) return `□${ch}刻 (${1997 + (code - 65)}年)`;
   }
-  return s;
+  const craft = s.match(/^([TXACDYZUBWKG])[A-Z]{1,2}\d{3,4}[A-Z]{2}$/i);
+  if (craft) {
+    const ch = craft[1].toUpperCase();
+    if (HERMES_MODERN_STAMP_YEAR[ch]) return `${ch}刻 (${HERMES_MODERN_STAMP_YEAR[ch]}年)`;
+  }
+  return bagYear && /^\d{4}$/.test(String(bagYear)) ? `${s} (${bagYear}年)` : s;
 }
 
 function imgSrc(item) {
@@ -420,21 +457,31 @@ async function syncCompareBagFilters() {
         category: 'bag',
         mode: 'compare',
         brand: $('cbBrand').value,
+        bag_model: $('cbModel').value,
+        bag_size: $('cbSize').value,
         color_norm: $('cbColor').value,
         leather: $('cbLeather').value,
         hardware: $('cbHardware').value,
+        year: $('cbYear').value,
         status: $('cbStatus').value,
       })}`
     );
+  const yearLabelFn = (v) => formatBagYearOption(v, $('cbBrand').value);
   const f = await fetchF();
-  const r1 = fillSelect($('cbColor'), f.colors, '全部顏色');
+  const r0 = fillSelect($('cbModel'), f.bag_models || [], '全部款式');
+  const r0b = fillSelect($('cbSize'), f.bag_sizes || [], '全部尺寸');
+  const r1 = fillSelect($('cbColor'), f.colors || [], '全部顏色');
   const r2 = fillSelect($('cbLeather'), f.leathers || [], '全部皮革');
   const r3 = fillSelect($('cbHardware'), f.hardwares || [], '全部五金');
-  if (r1 || r2 || r3) {
+  const r4 = fillSelect($('cbYear'), f.years || [], '全部年份', { labelFn: yearLabelFn });
+  if (r0 || r0b || r1 || r2 || r3 || r4) {
     const f2 = await fetchF();
-    fillSelect($('cbColor'), f2.colors, '全部顏色');
+    fillSelect($('cbModel'), f2.bag_models || [], '全部款式');
+    fillSelect($('cbSize'), f2.bag_sizes || [], '全部尺寸');
+    fillSelect($('cbColor'), f2.colors || [], '全部顏色');
     fillSelect($('cbLeather'), f2.leathers || [], '全部皮革');
     fillSelect($('cbHardware'), f2.hardwares || [], '全部五金');
+    fillSelect($('cbYear'), f2.years || [], '全部年份', { labelFn: yearLabelFn });
   }
 }
 
@@ -448,22 +495,33 @@ async function syncBagListFilters() {
         bag_model: $('bModel').value,
         bag_size: $('bSize').value,
         color_norm: $('bColor').value,
+        leather: $('bLeather').value,
+        hardware: $('bHardware').value,
+        year: $('bYear').value,
         status: $('bStatus').value,
       })}`
     );
+  const yearLabelFn = (v) => formatBagYearOption(v, $('bBrand').value);
   const f = await fetchF();
   const r1 = fillSelect($('bStore'), f.stores, '全部精品店', { isStore: true });
   const r2 = fillSelect($('bBrand'), f.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
   const r3 = fillSelect($('bModel'), f.bag_models, '全部款式');
   const r4 = fillSelect($('bSize'), f.bag_sizes, '全部尺寸');
-  const r5 = fillSelect($('bColor'), f.colors, '全部色系');
-  if (r1 || r2 || r3 || r4 || r5) {
+  const r5 = fillSelect($('bColor'), f.colors, '全部顏色');
+  const r6 = fillSelect($('bLeather'), f.leathers || [], '全部皮革');
+  const r7 = fillSelect($('bHardware'), f.hardwares || [], '全部五金');
+  const r8 = fillSelect($('bYear'), f.years || [], '全部年份', { labelFn: yearLabelFn });
+  if (r1 || r2 || r3 || r4 || r5 || r6 || r7 || r8) {
     const f2 = await fetchF();
+    const yearLabelFn2 = (v) => formatBagYearOption(v, $('bBrand').value);
     fillSelect($('bStore'), f2.stores, '全部精品店', { isStore: true });
     fillSelect($('bBrand'), f2.brands, '全部品牌', { labelFn: (v) => BRAND_LABELS[v] || v });
     fillSelect($('bModel'), f2.bag_models, '全部款式');
     fillSelect($('bSize'), f2.bag_sizes, '全部尺寸');
-    fillSelect($('bColor'), f2.colors, '全部色系');
+    fillSelect($('bColor'), f2.colors, '全部顏色');
+    fillSelect($('bLeather'), f2.leathers || [], '全部皮革');
+    fillSelect($('bHardware'), f2.hardwares || [], '全部五金');
+    fillSelect($('bYear'), f2.years || [], '全部年份', { labelFn: yearLabelFn2 });
   }
 }
 
@@ -715,12 +773,18 @@ async function loadCompareBags(bagModel = null, bagSize = null, bagColor = null)
     color_norm: effectiveColor || 'all',
     leather: $('cbLeather').value || 'all',
     hardware: $('cbHardware').value || 'all',
+    year: $('cbYear').value || 'all',
     status: $('cbStatus').value,
     q: $('cbSearch').value.trim(),
   });
   if (bagModel) {
+    qs.set('view', 'detail');
     qs.set('bag_model', bagModel);
     if (bagSize) qs.set('bag_size', bagSize);
+  } else {
+    qs.set('view', 'summary');
+    if ($('cbModel').value && $('cbModel').value !== 'all') qs.set('bag_model', $('cbModel').value);
+    if ($('cbSize').value && $('cbSize').value !== 'all') qs.set('bag_size', $('cbSize').value);
   }
 
   const box = $('cbContent');
@@ -831,7 +895,7 @@ async function loadCompareBags(bagModel = null, bagSize = null, bagColor = null)
                             ${it.color_norm ? `<span class="tag tag-blue">${esc(it.color_norm)}</span>` : ''}
                             ${it.leather ? `<span class="tag tag-muted">${esc(it.leather)}</span>` : ''}
                             ${it.hardware ? `<span class="tag tag-gold">${esc(it.hardware)}</span>` : ''}
-                            ${it.stamp ? `<span class="tag tag-muted">${esc(formatHermesStamp(it.stamp, it.brand))}</span>` : ''}
+                            ${(it.stamp || it.bag_year) ? `<span class="tag tag-muted">${esc(formatHermesStamp(it.stamp, it.brand, it.bag_year))}</span>` : ''}
                             ${it.condition ? `<span class="tag tag-muted">${esc(it.condition)}</span>` : ''}
                           </div>
                           <div style="color:var(--muted); font-size:11px;">原色：${esc(it.color || '-')} ｜ 貨號：${esc(it.serial_no || it.external_id)}</div>
@@ -873,13 +937,14 @@ $('cbBtn').addEventListener('click', () =>
 $('cbSplitMode').addEventListener('change', () => loadCompareBags(null, null, null));
 $('cbBackBtn').addEventListener('click', () => loadCompareBags(null, null, null));
 $('cbSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCompareBags(null, null, null); });
-for (const id of ['cbBrand', 'cbColor', 'cbLeather', 'cbHardware', 'cbStatus']) {
+for (const id of ['cbBrand', 'cbModel', 'cbSize', 'cbColor', 'cbLeather', 'cbHardware', 'cbYear', 'cbStatus']) {
   $(id).addEventListener('change', async () => {
     await syncCompareBagFilters();
+    const resetDetail = id === 'cbBrand' || id === 'cbModel' || id === 'cbSize';
     loadCompareBags(
-      id === 'cbBrand' ? null : selectedBagKey?.bagModel,
-      id === 'cbBrand' ? null : selectedBagKey?.bagSize,
-      id === 'cbBrand' ? null : (selectedBagKey ? selectedBagKey.bagColor : null)
+      resetDetail ? null : selectedBagKey?.bagModel,
+      resetDetail ? null : selectedBagKey?.bagSize,
+      resetDetail ? null : (selectedBagKey ? selectedBagKey.bagColor : null)
     );
   });
 }
@@ -958,6 +1023,9 @@ async function loadBags(page = 1) {
     bag_model: $('bModel').value,
     bag_size: $('bSize').value,
     color_norm: $('bColor').value,
+    leather: $('bLeather').value,
+    hardware: $('bHardware').value,
+    year: $('bYear').value,
     status: $('bStatus').value,
     sort: $('bSort').value,
     q: $('bQuery').value.trim(),
@@ -988,7 +1056,7 @@ async function loadBags(page = 1) {
             ${it.color_norm ? `<span class="tag tag-blue">${esc(it.color_norm)}</span>` : ''}
             ${it.leather ? `<span class="tag tag-muted">${esc(it.leather)}</span>` : ''}
             ${it.hardware ? `<span class="tag tag-gold">${esc(it.hardware)}</span>` : ''}
-            ${it.stamp ? `<span class="tag tag-muted">${esc(formatHermesStamp(it.stamp, it.brand))}</span>` : ''}
+            ${(it.stamp || it.bag_year) ? `<span class="tag tag-muted">${esc(formatHermesStamp(it.stamp, it.brand, it.bag_year))}</span>` : ''}
             ${it.condition ? `<span class="tag tag-muted">${esc(it.condition)}</span>` : ''}
           </div>
           <div class="card-price">
@@ -1007,7 +1075,7 @@ async function loadBags(page = 1) {
 }
 $('bSearchBtn').addEventListener('click', () => loadBags(1));
 $('bQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadBags(1); });
-for (const id of ['bStore', 'bBrand', 'bModel', 'bSize', 'bColor', 'bStatus']) {
+for (const id of ['bStore', 'bBrand', 'bModel', 'bSize', 'bColor', 'bLeather', 'bHardware', 'bYear', 'bStatus']) {
   $(id).addEventListener('change', async () => {
     await syncBagListFilters();
     loadBags(1);
@@ -1081,9 +1149,9 @@ async function openItemModal(id) {
           ['尺寸', it.bag_size],
           ['標準色系', it.color_norm],
           ['原色描述', it.color],
-          ['皮革/材質', it.leather],
+          ['皮革 / 材質', it.leather],
           ['五金', it.hardware],
-          ['刻印 / 年份', it.brand === 'HERMES' && it.stamp ? formatHermesStamp(it.stamp, it.brand) : it.stamp],
+          ['刻印 / 年份', formatHermesStamp(it.stamp, it.brand, it.bag_year)],
           ['使用狀況', it.condition],
           ['配件狀況', it.accessories],
           ['店家貨號', it.serial_no],

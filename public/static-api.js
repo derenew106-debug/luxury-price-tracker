@@ -179,6 +179,7 @@
         if (!omit.has('color_norm') && colorNorm !== 'all' && r.color_norm !== colorNorm) return false;
         if (!omit.has('leather') && leather !== 'all' && r.leather !== leather) return false;
         if (!omit.has('hardware') && hardware !== 'all' && r.hardware !== hardware) return false;
+        if (!omit.has('year') && year !== 'all' && r.bag_year !== year) return false;
       }
       return true;
     };
@@ -225,12 +226,13 @@
     }
     return {
       stores,
-      brands: facet('brand', ['brand', 'bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
-      bag_models: facet('bag_model', ['bag_model', 'bag_size', 'color_norm', 'leather', 'hardware']),
+      brands: facet('brand', ['brand', 'bag_model', 'bag_size', 'color_norm', 'leather', 'hardware', 'year']),
+      bag_models: facet('bag_model', ['bag_model', 'bag_size', 'color_norm', 'leather', 'hardware', 'year']),
       bag_sizes: facet('bag_size', ['bag_size']),
       colors: facet('color_norm', ['color_norm']),
       leathers: facet('leather', ['leather']),
       hardwares: facet('hardware', ['hardware']),
+      years: facet('bag_year', ['year'], true),
     };
   }
 
@@ -249,7 +251,7 @@
       if (!checkEq('store', r.store_key)) return false;
       if (!checkEq('brand', r.brand)) return false;
       if (!checkEq('dial', r.dial)) return false;
-      if (!checkEq('year', r.watch_year)) return false;
+      if (!checkEq('year', cat === 'bag' ? r.bag_year : r.watch_year)) return false;
       if (!checkEq('series', r.series)) return false;
       if (!checkEq('model_base', r.model_base)) return false;
       if (!checkEq('bag_model', r.bag_model)) return false;
@@ -266,7 +268,7 @@
         }
       }
       if (q) {
-        const hay = `${r.title || ''} ${r.model_ref || ''} ${r.model_base || ''} ${r.serial_no || ''} ${r.dial || ''} ${r.bag_model || ''} ${r.color || ''} ${r.color_norm || ''} ${r.leather || ''}`.toLowerCase();
+        const hay = `${r.title || ''} ${r.model_ref || ''} ${r.model_base || ''} ${r.serial_no || ''} ${r.dial || ''} ${r.bag_model || ''} ${r.color || ''} ${r.color_norm || ''} ${r.leather || ''} ${r.stamp || ''} ${r.bag_year || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -494,9 +496,11 @@
     const brand = p.get('brand');
     const bagModel = (p.get('bag_model') || '').trim();
     const bagSize = (p.get('bag_size') || '').trim();
+    const view = (p.get('view') || '').trim();
     const colorNorm = p.get('color_norm');
     const leather = p.get('leather');
     const hardware = p.get('hardware');
+    const year = p.get('year');
     const splitColor = p.get('split_color') || 'bk';
     const status = p.get('status') || 'active';
     const q = (p.get('q') || '').trim().toLowerCase();
@@ -508,14 +512,16 @@
       if (status === 'gone' && b.status === 'active') return false;
       if (leather && leather !== 'all' && b.leather !== leather) return false;
       if (hardware && hardware !== 'all' && b.hardware !== hardware) return false;
+      if (year && year !== 'all' && b.bag_year !== year) return false;
       if (q) {
-        const hay = `${b.bag_model || ''} ${b.bag_size || ''} ${b.color || ''} ${b.color_norm || ''} ${b.leather || ''} ${b.title || ''}`.toLowerCase();
+        const hay = `${b.bag_model || ''} ${b.bag_size || ''} ${b.color || ''} ${b.color_norm || ''} ${b.leather || ''} ${b.stamp || ''} ${b.bag_year || ''} ${b.title || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
-    if (bagModel) {
+    const isDetail = view === 'detail' || (view !== 'summary' && bagModel && bagModel !== 'all');
+    if (isDetail && bagModel && bagModel !== 'all') {
       const baseItems = filtered.filter((b) => {
         if (b.bag_model !== bagModel) return false;
         if (bagSize && bagSize !== 'all' && bagSize !== '__ANY__') {
@@ -570,6 +576,11 @@
     }
 
     const summaryItems = filtered.filter((b) => {
+      if (bagModel && bagModel !== 'all' && b.bag_model !== bagModel) return false;
+      if (bagSize && bagSize !== 'all' && bagSize !== '__ANY__') {
+        const targetSize = bagSize === 'STD' ? '' : bagSize;
+        if ((b.bag_size || '') !== targetSize) return false;
+      }
       if (!colorNorm || colorNorm === 'all') return true;
       if (colorNorm === '未標示顏色') return !b.color_norm;
       return b.color_norm === colorNorm;

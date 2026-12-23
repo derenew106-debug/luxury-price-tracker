@@ -114,6 +114,7 @@ export async function runBagStoreCrawl({
         leather: meta.leather,
         hardware: meta.hardware,
         stamp: meta.stamp,
+        bag_year: meta.bag_year,
         condition: meta.condition,
         accessories: meta.accessories,
         compare_key: meta.compare_key,

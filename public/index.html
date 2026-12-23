@@ -521,20 +521,23 @@
           <option value="HERMES">HERMES 愛馬仕</option>
           <option value="CHANEL">CHANEL 香奈兒</option>
         </select>
-        <select id="cbSplitMode">
-          <option value="bk">柏金/凱莉按「顏色×尺寸」拆出</option>
-          <option value="all">全部包款按「顏色×尺寸」拆出</option>
-          <option value="none">依「款式×尺寸」合併</option>
-        </select>
-        <input type="search" id="cbSearch" placeholder="輸入款式/尺寸/顏色（例：Birkin、Kelly、大象灰、金棕）..." />
+        <select id="cbModel"><option value="all">全部款式</option></select>
+        <select id="cbSize"><option value="all">全部尺寸</option></select>
         <select id="cbColor"><option value="all">全部顏色</option></select>
         <select id="cbLeather"><option value="all">全部皮革</option></select>
         <select id="cbHardware"><option value="all">全部五金</option></select>
+        <select id="cbYear"><option value="all">全部年份</option></select>
         <select id="cbStatus">
           <option value="active">僅看在架</option>
           <option value="all">在架 + 已下架</option>
           <option value="gone">僅看已下架</option>
         </select>
+        <select id="cbSplitMode">
+          <option value="bk">柏金/凱莉按「顏色×尺寸」拆出</option>
+          <option value="all">全部包款按「顏色×尺寸」拆出</option>
+          <option value="none">依「款式×尺寸」合併</option>
+        </select>
+        <input type="search" id="cbSearch" placeholder="搜尋款式、顏色、皮革、年份/刻印..." />
         <button class="btn btn-gold" id="cbBtn">橫向對比</button>
         <button class="btn" id="cbBackBtn" style="display:none;">← 返回全部款式總覽</button>
       </div>
@@ -585,7 +588,10 @@
         </select>
         <select id="bModel"><option value="all">全部款式</option></select>
         <select id="bSize"><option value="all">全部尺寸</option></select>
-        <select id="bColor"><option value="all">全部色系</option></select>
+        <select id="bColor"><option value="all">全部顏色</option></select>
+        <select id="bLeather"><option value="all">全部皮革</option></select>
+        <select id="bHardware"><option value="all">全部五金</option></select>
+        <select id="bYear"><option value="all">全部年份</option></select>
         <select id="bStatus">
           <option value="active">在架中</option>
           <option value="gone">已下架 / 售出</option>
@@ -597,7 +603,7 @@
           <option value="price_desc">台幣價：高 → 低</option>
           <option value="delisted">最近下架</option>
         </select>
-        <input type="search" id="bQuery" placeholder="搜尋款式、顏色、皮革、貨號..." />
+        <input type="search" id="bQuery" placeholder="搜尋款式、顏色、皮革、年份/刻印、貨號..." />
         <button class="btn btn-gold" id="bSearchBtn">查詢</button>
       </div>
       <div id="bCount" style="font-size:13px; color:var(--muted); margin-bottom:12px;"></div>
