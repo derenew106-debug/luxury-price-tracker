@@ -1283,6 +1283,29 @@ $('btnSync').addEventListener('click', async () => {
       applyTrackerTheme(ev.data.theme, false);
     }
   });
+
+  // 內嵌於主站時，往下滑通知父視窗收合上方標題橫幅
+  if (qs.get('embed') === '1' || window.self !== window.top) {
+    let lastY = window.scrollY || 0;
+    let lastSent = null;
+    let raf = 0;
+    const send = (collapsed) => {
+      if (lastSent === collapsed) return;
+      lastSent = collapsed;
+      try { window.parent.postMessage({ type: 'EMBED_SCROLL_STATE', collapsed }, '*'); } catch (_) {}
+    };
+    window.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = window.scrollY || 0;
+        const delta = y - lastY;
+        if (y > 32 && delta > 4) send(true);
+        else if (y <= 16 || delta < -20) send(false);
+        lastY = y;
+      });
+    }, { passive: true });
+  }
 })();
 
 // 啟動預設頁籤
