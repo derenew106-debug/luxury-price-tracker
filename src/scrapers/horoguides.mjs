@@ -1,5 +1,5 @@
 import { DEFAULT_UA, sleep, cleanText } from '../utils.mjs';
-import { upsertWatchMsrpBatch, logCrawlRun } from '../db.mjs';
+import { getDb, upsertWatchMsrpBatch, logCrawlRun } from '../db.mjs';
 
 const BASE = 'https://horoguides.com';
 
@@ -192,16 +192,23 @@ export async function crawlHoroguidesMsrp(crawlDate) {
     );
     return { ok: true, ...res };
   } catch (err) {
+    const db = getDb();
+    const existing = db.prepare(`SELECT COUNT(*) as total, MAX(last_seen_date) as last_date FROM watch_msrp`).get();
+    const isBlocked = /HTTP 403/i.test(err.message);
+    const detailMsg = isBlocked
+      ? `HTTP 403：雲端IP遭 Cloudflare 阻擋（暫沿用 ${existing?.last_date || '先前'} 基準 ${existing?.total || 0} 筆，請改由台灣本機執行更新）`
+      : err.message;
     logCrawlRun({
       crawl_date: crawlDate,
       started_at: startedAt,
       store_key: storeKey,
       store_name: storeName,
       category: 'msrp',
-      status: 'error',
-      error_message: err.message,
+      status: isBlocked ? 'blocked' : 'error',
+      total_seen: 0,
+      error_message: detailMsg,
     });
-    console.error('[msrp:horoguides] 失敗:', err.message);
-    return { ok: false, error: err.message };
+    console.error('[msrp:horoguides] 失敗:', detailMsg);
+    return { ok: false, status: isBlocked ? 'blocked' : 'error', error: detailMsg };
   }
 }

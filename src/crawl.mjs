@@ -43,9 +43,21 @@ async function main() {
   }
 
   // 3. 新錶原廠公價基準線 (Horoguides: PP / AP / Rolex / A. Lange & Söhne)
+  // 原廠公價變動頻率低，每日排程改為「每月僅更新一次」（當月已成功更新過則自動沿用）；手動指定 --only=msrp 則強制執行
   if (!opts.only || opts.only === 'msrp') {
-    console.log('\n[3/5] 開始抓取 Horoguides 新錶官方公價基準線（Rolex / PP / AP / 朗格）...');
-    summary.msrp = await crawlHoroguidesMsrp(crawlDate);
+    const db = getDb();
+    const msrpMeta = db.prepare(`SELECT COUNT(*) as total, MAX(last_seen_date) as last_date FROM watch_msrp`).get();
+    const curMonth = crawlDate.slice(0, 7);
+    const lastMonth = msrpMeta?.last_date ? String(msrpMeta.last_date).slice(0, 7) : null;
+    if (opts.only !== 'msrp' && msrpMeta?.total > 0 && lastMonth === curMonth) {
+      console.log(
+        `\n[3/5] Horoguides 原廠公價改為每月更新一次：本月 (${curMonth}) 已於 ${msrpMeta.last_date} 更新完成（共 ${msrpMeta.total} 款），今日略過沿用。`
+      );
+      summary.msrp = { ok: true, skipped: true, total: msrpMeta.total, lastDate: msrpMeta.last_date };
+    } else {
+      console.log('\n[3/5] 開始抓取 Horoguides 新錶官方公價基準線（Rolex / PP / AP / 朗格）...');
+      summary.msrp = await crawlHoroguidesMsrp(crawlDate);
+    }
   }
 
   // 4. 名錶 (PP / AP / Rolex / A. Lange & Söhne)

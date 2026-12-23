@@ -198,7 +198,13 @@ async function loadOverview() {
         ? '<span class="tag tag-muted">尚未執行</span>'
         : run.status === 'ok'
           ? '<span class="tag tag-active">成功</span>'
-          : `<span class="tag tag-delisted">${esc(run.status)}</span>`;
+          : run.status === 'blocked'
+            ? `<span class="tag tag-delisted">無法查詢 (遭阻擋)</span>`
+            : `<span class="tag tag-delisted">${esc(run.status)}</span>`;
+      const errNote =
+        run && run.status !== 'ok' && run.error_message
+          ? `<div style="font-size:11px; color:var(--red,#dc2626); margin-top:4px; max-width:300px; white-space:normal; line-height:1.4;">${esc(run.error_message)}</div>`
+          : '';
       const finishTime = run?.finished_at ? new Date(run.finished_at).toLocaleString('zh-TW') : '-';
       return `<tr>
         <td>${catLabel[s.category] || s.category}</td>
@@ -206,7 +212,7 @@ async function loadOverview() {
         <td>${s.category === 'gold' || s.category === 'msrp' ? '-' : s.active_cnt}</td>
         <td>${s.category === 'gold' || s.category === 'msrp' ? '-' : s.delisted_cnt}</td>
         <td>${s.total_cnt}</td>
-        <td>${stBadge}</td>
+        <td>${stBadge}${errNote}</td>
         <td style="color:var(--muted)">${esc(finishTime)}</td>
       </tr>`;
     })
