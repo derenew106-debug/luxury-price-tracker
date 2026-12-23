@@ -59,6 +59,12 @@ async function buildPages() {
   fs.copyFileSync(path.join(PUBLIC_DIR, 'static-api.js'), path.join(OUT_DIR, 'static-api.js'));
   fs.writeFileSync(path.join(OUT_DIR, '.nojekyll'), '', 'utf8');
 
+  // 1B. 複製「大千AI百寶袋」無 Google 橫幅統一入口（/app/）
+  const appSrcDir = path.join(PUBLIC_DIR, 'app');
+  if (fs.existsSync(appSrcDir)) {
+    copyDirRecursive(appSrcDir, path.join(OUT_DIR, 'app'));
+  }
+
   // 2. 產出 overview.json
   const counts = db.prepare(`
     SELECT category, status, COUNT(*) as cnt FROM items GROUP BY category, status
