@@ -193,9 +193,9 @@ function handleMsrp(url) {
     SELECT brand, UPPER(model_base) as model_base,
            COUNT(*) as item_count,
            COUNT(DISTINCT store_key) as store_count,
-           MIN(CASE WHEN latest_price_twd IS NOT NULL THEN latest_price_twd END) as market_min,
-           MAX(CASE WHEN latest_price_twd IS NOT NULL THEN latest_price_twd END) as market_max,
-           ROUND(AVG(CASE WHEN latest_price_twd IS NOT NULL THEN latest_price_twd END)) as market_avg,
+           MIN(CASE WHEN latest_price_twd IS NOT NULL AND latest_price_twd > 0 THEN latest_price_twd END) as market_min,
+           MAX(CASE WHEN latest_price_twd IS NOT NULL AND latest_price_twd > 0 THEN latest_price_twd END) as market_max,
+           ROUND(AVG(CASE WHEN latest_price_twd IS NOT NULL AND latest_price_twd > 0 THEN latest_price_twd END)) as market_avg,
            MAX(local_image) as local_image
     FROM items
     WHERE category = 'watch' AND status = 'active' AND model_base IS NOT NULL AND model_base != ''
@@ -587,7 +587,7 @@ function handleCompareWatches(url) {
       byStore[it.store_key].items.push(it);
     }
 
-    const priced = items.filter((i) => i.latest_price_twd != null).map((i) => i.latest_price_twd);
+    const priced = items.filter((i) => i.latest_price_twd != null && i.latest_price_twd > 0).map((i) => i.latest_price_twd);
     const avgPrice = priced.length ? Math.round(priced.reduce((a, b) => a + b, 0) / priced.length) : null;
     const minPrice = priced.length ? Math.min(...priced) : null;
     return {
@@ -617,9 +617,9 @@ function handleCompareWatches(url) {
         COUNT(DISTINCT store_key) as store_count,
         GROUP_CONCAT(DISTINCT store_name) as store_names,
         GROUP_CONCAT(DISTINCT dial) as dials,
-        MIN(CASE WHEN latest_price_twd IS NOT NULL THEN latest_price_twd END) as min_price,
-        MAX(CASE WHEN latest_price_twd IS NOT NULL THEN latest_price_twd END) as max_price,
-        ROUND(AVG(CASE WHEN latest_price_twd IS NOT NULL THEN latest_price_twd END)) as avg_price,
+        MIN(CASE WHEN latest_price_twd IS NOT NULL AND latest_price_twd > 0 THEN latest_price_twd END) as min_price,
+        MAX(CASE WHEN latest_price_twd IS NOT NULL AND latest_price_twd > 0 THEN latest_price_twd END) as max_price,
+        ROUND(AVG(CASE WHEN latest_price_twd IS NOT NULL AND latest_price_twd > 0 THEN latest_price_twd END)) as avg_price,
         MAX(local_image) as sample_image
       FROM items
       WHERE ${where.join(' AND ')}
@@ -741,7 +741,7 @@ function handleCompareBags(url) {
       byStore[it.store_key].items.push(it);
     }
 
-    const priced = items.filter((i) => i.latest_price_twd != null).map((i) => i.latest_price_twd);
+    const priced = items.filter((i) => i.latest_price_twd != null && i.latest_price_twd > 0).map((i) => i.latest_price_twd);
     return {
       mode: 'detail',
       bag_model: bagModel,

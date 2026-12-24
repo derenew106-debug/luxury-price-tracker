@@ -323,12 +323,32 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
     );
   } else {
     itemId = existing.id;
+    const isInquiryNote = (n) => Boolean(n && /電洽|洽詢|詢價|面議|議價|請來電|ASK/i.test(String(n)));
     const oldPrice = existing.latest_price;
-    const newPrice = item.latest_price ?? existing.latest_price;
+    const incomingValidPrice = item.latest_price != null && Number(item.latest_price) > 0 ? Number(item.latest_price) : null;
+    const incomingValidPriceTwd = incomingValidPrice != null ? priceTwd : null;
 
-    if (oldPrice != null && item.latest_price != null && oldPrice !== item.latest_price) {
+    let newPrice;
+    let newPriceTwd;
+    let newPriceNote;
+    if (incomingValidPrice != null) {
+      newPrice = incomingValidPrice;
+      newPriceTwd = incomingValidPriceTwd;
+      newPriceNote = item.price_note || (isInquiryNote(existing.price_note) ? null : existing.price_note);
+    } else if (isInquiryNote(item.price_note)) {
+      // 店家明確改為電洽／議價時，清空既有公開價格，避免殘留過期或誤抓售價
+      newPrice = null;
+      newPriceTwd = null;
+      newPriceNote = item.price_note;
+    } else {
+      newPrice = existing.latest_price;
+      newPriceTwd = existing.latest_price_twd;
+      newPriceNote = item.price_note || existing.price_note || null;
+    }
+
+    if (oldPrice != null && incomingValidPrice != null && oldPrice !== incomingValidPrice) {
       priceChanged = true;
-      const evtType = item.latest_price < oldPrice ? 'price_drop' : 'price_up';
+      const evtType = incomingValidPrice < oldPrice ? 'price_drop' : 'price_up';
       db.prepare(`
         INSERT INTO item_events (item_id, event_date, event_type, old_value, new_value, note, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -337,8 +357,8 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
         crawlDate,
         evtType,
         `${existing.currency} ${oldPrice}`,
-        `${item.currency || existing.currency} ${item.latest_price}`,
-        `價差 ${item.latest_price - oldPrice}`,
+        `${item.currency || existing.currency} ${incomingValidPrice}`,
+        `價差 ${incomingValidPrice - oldPrice}`,
         now
       );
     }
@@ -389,8 +409,8 @@ export function upsertItemAndHistory(item, crawlDate, ratesMap) {
       pick(item.compare_key, existing.compare_key),
       item.currency || existing.currency,
       newPrice,
-      priceTwd ?? existing.latest_price_twd,
-      pick(item.price_note, existing.price_note),
+      newPriceTwd,
+      newPriceNote,
       status,
       crawlDate,
       status === 'active' ? null : (existing.delisted_date || crawlDate),

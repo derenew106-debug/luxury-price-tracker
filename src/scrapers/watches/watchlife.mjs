@@ -51,7 +51,7 @@ export async function crawlWatchlife(crawlDate, ratesMap) {
             pageIds.push(id);
             if (seen.has(id)) return;
 
-            const card = $(el).closest('.item, .product, .card, li, div.col-6, div.col-md-4, div.col-lg-3, div');
+            const card = $(el).closest('article, .item, .product, .card, li');
             const title = cleanText($(el).text());
             if (!title || title.length < 4 || /查看更多/.test(title)) return;
             seen.add(id);
@@ -88,21 +88,31 @@ export async function crawlWatchlife(crawlDate, ratesMap) {
       const $ = cheerio.load(html);
       const rawSpecs = {};
 
-      $('table tr, .spec-item, dl').each((_, el) => {
-        const tds = $(el).find('td, th');
+      // 先移除頁尾「相關／推薦商品」卡片 (<article>) 與頁首尾雜訊，避免電洽錶誤抓到別隻推薦錶的價格！
+      const $main = cheerio.load(html);
+      $main('article, header, footer, nav, script, style').remove();
+
+      $main('table tr, .spec-item, dl').each((_, el) => {
+        const tds = $main(el).find('td, th');
         if (tds.length >= 2) {
-          const k = cleanText($(tds[0]).text()).replace(/[：:]/g, '');
-          const v = cleanText($(tds[1]).text());
+          const k = cleanText($main(tds[0]).text()).replace(/[：:]/g, '');
+          const v = cleanText($main(tds[1]).text());
           if (k && v && k.length <= 10) rawSpecs[k] = v;
         }
       });
 
-      const bodyText = cleanText($('body').text());
-      const desc = bodyText.match(/商品說明\s+([\s\S]{5,300}?)(?:電話詢問|LINE|推薦商品|相關商品|$)/)?.[1] || '';
-      const priceMatch = bodyText.match(/NT\$\s*([\d,]+)/i);
-      const price = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : row.price;
+      const mainText = cleanText($main('body').text());
+      const desc = mainText.match(/商品說明\s+([\s\S]{5,300}?)(?:電話詢問|LINE|推薦商品|相關商品|$)/)?.[1] || '';
 
-      const imgSrc = $('img[src*="/storage/"]').first().attr('src');
+      // 僅從主商品區塊（已排除 <article> 推薦商品）抓取價格，沒標價一律視為電洽 (null)
+      const mainPriceBlockText = cleanText($main('.text-gold').text());
+      const priceMatch =
+        mainPriceBlockText.match(/NT\$\s*([\d,]+)/i) ||
+        mainText.match(/NT\$\s*([\d,]+)/i);
+      const parsedPrice = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : null;
+      const price = parsedPrice && parsedPrice > 0 ? parsedPrice : null;
+
+      const imgSrc = $main('img[src*="/storage/"]').first().attr('src') || $('img[src*="/storage/"]').first().attr('src');
       const specsText = [
         row.title,
         rawSpecs['型號'],

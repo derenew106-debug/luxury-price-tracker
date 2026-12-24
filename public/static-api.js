@@ -412,7 +412,7 @@
         byStore[row.store_key].items.push(row);
         return row;
       });
-      const priced = enriched.filter((i) => i.latest_price_twd != null).map((i) => i.latest_price_twd);
+      const priced = enriched.filter((i) => i.latest_price_twd != null && Number(i.latest_price_twd) > 0).map((i) => Number(i.latest_price_twd));
       const avgPrice = priced.length ? Math.round(priced.reduce((a, b) => a + b, 0) / priced.length) : null;
       const minPrice = priced.length ? Math.min(...priced) : null;
 
@@ -455,7 +455,7 @@
       g.stores.add(w.store_key);
       g.storeNames.add(w.store_name);
       if (w.dial) g.dials.add(w.dial);
-      if (w.latest_price_twd != null) g.prices.push(Number(w.latest_price_twd));
+      if (w.latest_price_twd != null && Number(w.latest_price_twd) > 0) g.prices.push(Number(w.latest_price_twd));
       if (!g.sample_image && w.local_image) g.sample_image = w.local_image;
     }
 
