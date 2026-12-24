@@ -15,9 +15,11 @@ let html = fs.readFileSync(path.join(gasDir, 'Index.html'), 'utf8');
 const excelTpl = fs.readFileSync(path.join(gasDir, 'ExcelTemplates.html'), 'utf8');
 const photoMod = fs.readFileSync(path.join(gasDir, 'PhotoFormModule.html'), 'utf8');
 
-// 1. 加上 PWA manifest 與手機全螢幕設定
+// 1. 加上完整 PWA manifest、PNG 桌面圖示與手機全螢幕設定（完整相容 iOS Safari 與 Android Chrome）
 const pwaHeadTags = `  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <meta name="theme-color" content="#FAF9F7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">

@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <meta name="theme-color" content="#FAF9F7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -100,6 +102,7 @@
       position: sticky;
       top: 0;
       z-index: 40;
+      padding-top: env(safe-area-inset-top, 0px);
       background: var(--header-bg);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
@@ -296,21 +299,23 @@
     }
     .lux-btn-success:hover { opacity: 0.9; }
 
-    /* Medusa 風格極簡下底線導覽 */
+    /* Medusa 風格極簡下底線導覽（手機保有充足觸控高度與間距） */
     .lux-nav-pill {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 8px 2px;
-      margin: 0 7px;
+      min-height: 40px;
+      padding: 8px 4px;
+      margin: 0 5px;
       border-radius: 0;
-      font-size: 13.5px;
-      font-weight: 500;
+      font-size: 14px;
+      font-weight: 600;
       color: var(--muted);
       border: none;
-      border-bottom: 1.5px solid transparent;
+      border-bottom: 2px solid transparent;
       background: transparent;
       cursor: pointer;
+      touch-action: manipulation;
       transition: color 0.14s ease, border-color 0.14s ease;
       white-space: nowrap;
     }
@@ -4838,6 +4843,15 @@ window.EXCEL_TEMPLATES_B64 = {
     }
 
     window.openJewelryCodexView = function(fromView) {
+      /* 在手機螢幕或 PWA 桌面程式同源模式下，直接原生全螢幕開啟鑑定法典（避開雙層 iframe 卡頓與裁切，並附返回百寶袋鈕） */
+      const isStandalonePwa = Boolean((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+      const isMobileScreen = window.innerWidth < 1024;
+      const isSameOriginStatic = JEWELRY_CODEX_BASE.indexOf('http') !== 0;
+      if (isSameOriginStatic && (isMobileScreen || isStandalonePwa)) {
+        window.location.href = JEWELRY_CODEX_BASE + '?from=app&theme=' + encodeURIComponent(currentTheme);
+        return;
+      }
+
       jewelryCodexReturnTo = (fromView === 'photo') ? 'photo' : 'contract';
       const contractCard = document.getElementById('contractMainCard');
       const photoView = document.getElementById('photoFormView');
