@@ -81,9 +81,13 @@ export async function runWatchStoreCrawl({
       }
 
       const imageUrl = detail.image_url || row.image_url || existing?.image_url || null;
+      const imageUrlChanged = Boolean(imageUrl && existing?.image_url && imageUrl !== existing.image_url);
       let localImage = existing?.local_image || null;
-      if (!localImage && doImage && imageUrl) {
-        localImage = await downloadCoverImage(storeKey, row.external_id, imageUrl, baseUrl);
+      if (imageUrl && ((!localImage && doImage) || imageUrlChanged)) {
+        const downloaded = await downloadCoverImage(storeKey, row.external_id, imageUrl, baseUrl, {
+          force: imageUrlChanged,
+        });
+        if (downloaded) localImage = downloaded;
       }
 
       const finalPrice = detail.price !== undefined ? detail.price : row.price;

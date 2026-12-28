@@ -8,7 +8,7 @@ import { DEFAULT_UA, safeFileId } from './utils.mjs';
  * 下載並壓縮商品主圖為 400px 寬的 WebP（每張約 12~25 KB），
  * 已下載過則直接重用，避免重複下載或商品下架後圖片失效。
  */
-export async function downloadCoverImage(storeKey, externalId, imageUrl, referer = null) {
+export async function downloadCoverImage(storeKey, externalId, imageUrl, referer = null, { force = false } = {}) {
   if (!imageUrl) return null;
   const storeDir = path.join(IMAGES_DIR, storeKey);
   fs.mkdirSync(storeDir, { recursive: true });
@@ -17,7 +17,7 @@ export async function downloadCoverImage(storeKey, externalId, imageUrl, referer
   const absPath = path.join(storeDir, fileName);
   const relPath = `images/${storeKey}/${fileName}`;
 
-  if (fs.existsSync(absPath) && fs.statSync(absPath).size > 500) {
+  if (!force && fs.existsSync(absPath) && fs.statSync(absPath).size > 500) {
     return relPath;
   }
 
