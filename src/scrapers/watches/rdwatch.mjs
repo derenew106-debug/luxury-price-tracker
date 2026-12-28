@@ -40,8 +40,12 @@ export async function crawlRdwatch(crawlDate, ratesMap) {
           $('a[href*="product_open.asp?ID="]').each((_, el) => {
             const href = $(el).attr('href') || '';
             const id = href.match(/ID=(\d+)/i)?.[1];
-            const src = $(el).find('img').first().attr('src');
-            if (id && src && !/logo|icon|btn|line/i.test(src)) imgById.set(id, src);
+            const src = $(el)
+              .find('img')
+              .map((__, i) => $(i).attr('src'))
+              .get()
+              .find((s) => s && /product\/(?:product_big|product_picture)\//i.test(s));
+            if (id && src) imgById.set(id, src);
           });
 
           $('a[href*="product_open.asp?ID="]').each((_, el) => {
@@ -58,7 +62,11 @@ export async function crawlRdwatch(crawlDate, ratesMap) {
 
             const imgSrc =
               imgById.get(id) ||
-              box.find('img').map((__, i) => $(i).attr('src')).get().find((s) => s && !/logo|icon|btn|line/i.test(s));
+              box
+                .find('img')
+                .map((__, i) => $(i).attr('src'))
+                .get()
+                .find((s) => s && /product\/(?:product_big|product_picture)\//i.test(s));
             const boxText = cleanText(box.text());
             const { price, note } = parsePrice(boxText);
 
@@ -100,10 +108,15 @@ export async function crawlRdwatch(crawlDate, ratesMap) {
       });
 
       const { price, note } = parsePrice(rawSpecs['售價'] || '');
-      const imgSrc = $('img')
+      const allImgs = $('img')
         .map((_, img) => $(img).attr('src'))
         .get()
-        .find((s) => s && /product_picture|product_big|upload|prod|pic|image/i.test(s) && !/spacer|logo|btn|icon|banner|facebook|line\.(?:png|jpg|gif)/i.test(s));
+        .filter(Boolean);
+      // 優先取該商品實拍照 (product/product_picture/)，其次商品大圖 (product/product_big/)，避免誤抓 images/ 下的 spacer 或橫幅
+      const imgSrc =
+        allImgs.find((s) => /product\/product_picture\//i.test(s)) ||
+        allImgs.find((s) => /product\/product_big\//i.test(s)) ||
+        null;
 
       const specsText = [
         row.title,
