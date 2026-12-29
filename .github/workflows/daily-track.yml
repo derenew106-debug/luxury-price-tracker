@@ -119,6 +119,18 @@ jobs:
           rm -rf ../dist-pages/codex
           cp -r out ../dist-pages/codex
 
+      - name: 檢出《彩寶國際拍賣紀錄》靜態網站至 /auctions/
+        uses: actions/checkout@v4
+        with:
+          repository: derenew106-debug/gem-auction-tracker
+          ref: main
+          path: _gem-auction-tracker
+
+      - name: 整合《彩寶國際拍賣紀錄》靜態檔案至 dist-pages/auctions
+        run: |
+          rm -rf dist-pages/auctions
+          cp -r _gem-auction-tracker/site dist-pages/auctions
+
       - name: 設定 GitHub Pages
         uses: actions/configure-pages@v5
 

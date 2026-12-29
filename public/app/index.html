@@ -611,6 +611,9 @@
           <button type="button" id="navCodexBtn" onclick="openJewelryCodexView('contract')" class="lux-nav-pill">
             <span>珠寶鑑定</span>
           </button>
+          <button type="button" id="navAuctionBtn" onclick="openGemAuctionView('contract')" class="lux-nav-pill">
+            <span>彩寶拍賣</span>
+          </button>
         </nav>
 
         <button type="button" id="btnToggleTheme" onclick="toggleAppTheme()" class="lux-btn-subtle px-2.5 py-1.5 text-xs flex items-center gap-1.5" title="切換暖白 / 深墨主題" aria-label="切換主題">
@@ -1097,6 +1100,45 @@
           class="w-full h-full border-0 block"
           style="background: var(--bg);"
           allow="camera; microphone; clipboard-write"
+        ></iframe>
+      </div>
+    </div>
+
+    <!-- ================= 彩寶國際拍賣紀錄：無縫內嵌頁面 ================= -->
+    <div id="gemAuctionView" class="hidden max-w-6xl mx-auto space-y-2">
+      <div id="auctionSubHeader" class="embed-collapsible-bar lux-card px-3 py-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style="background: var(--gold-soft); color: var(--gold);">
+            <svg class="icon-svg" viewBox="0 0 24 24"><path d="m12 3 8 6-8 12L4 9Z"/><path d="M4 9h16"/></svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-bold truncate">彩寶國際拍賣紀錄（2022–2026）</div>
+            <div class="hidden sm:block text-[11px] lux-muted truncate">佳士得／蘇富比／富藝斯／邦瀚斯／保利香港 · 9,632 件八大國際證書彩寶 · 雙軌落槌與含佣克拉價</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="reloadGemAuction()" class="lux-btn-subtle text-xs px-2.5 py-1 inline-flex items-center gap-1">
+            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+            <span class="hidden sm:inline">重整</span>
+          </button>
+          <a id="gemAuctionExternalLink" href="https://derenew106-debug.github.io/luxury-price-tracker/auctions/" target="_blank" rel="noopener noreferrer" class="lux-btn-gold text-xs px-2.5 py-1 inline-flex items-center gap-1">
+            <span>全螢幕</span>
+            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="embed-frame-shell lux-card overflow-hidden relative">
+        <div id="auctionLoadingOverlay" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 text-xs sm:text-sm font-medium" style="background: var(--surface);">
+          <div class="w-7 h-7 border-[3px] rounded-full animate-spin" style="border-color: var(--border); border-top-color: var(--gold);"></div>
+          <div class="lux-muted">正在載入彩寶國際拍賣行情...</div>
+        </div>
+        <iframe
+          id="gemAuctionFrame"
+          title="彩寶國際拍賣紀錄"
+          class="w-full h-full border-0 block"
+          style="background: var(--bg);"
+          allow="clipboard-write"
         ></iframe>
       </div>
     </div>
@@ -4484,6 +4526,8 @@ window.EXCEL_TEMPLATES_B64 = {
     if (trackerView) trackerView.classList.add("hidden");
     const codexView = document.getElementById("jewelryCodexView");
     if (codexView) codexView.classList.add("hidden");
+    const auctionView = document.getElementById("gemAuctionView");
+    if (auctionView) auctionView.classList.add("hidden");
     document.body.classList.remove("embed-view-active", "embed-scroll-compact");
     $("photoFormView").classList.remove("hidden");
     if (typeof window.setActiveTopNav === "function") window.setActiveTopNav("photo");
@@ -4548,6 +4592,7 @@ window.EXCEL_TEMPLATES_B64 = {
     const HTTP_PROTO = 'http:' + '/' + '/';
     const PRICE_TRACKER_BASE = '../';
     const JEWELRY_CODEX_BASE = '../codex/';
+    const GEM_AUCTION_BASE = '../auctions/';
     const GEMLOG_LOCAL_KEY = 'SCAN_GEMLOG_URL_LOCAL';
 
     const lockedRole = (window.__PORTAL_PARAMS__ && window.__PORTAL_PARAMS__.role) || '';
@@ -4570,6 +4615,9 @@ window.EXCEL_TEMPLATES_B64 = {
     let jewelryCodexLoaded = false;
     let jewelryCodexReturnTo = 'contract';
     let jewelryCodexLoadTimer = null;
+    let gemAuctionLoaded = false;
+    let gemAuctionReturnTo = 'contract';
+    let gemAuctionLoadTimer = null;
     let toastTimer = null;
 
     const verifiedPins = {
@@ -4614,7 +4662,7 @@ window.EXCEL_TEMPLATES_B64 = {
 
     function syncChildFrameThemes() {
       const msg = { type: 'APP_THEME_SYNC', theme: currentTheme };
-      const frames = ['priceTrackerFrame', 'gemlogFrame', 'jewelryCodexFrame'];
+      const frames = ['priceTrackerFrame', 'gemlogFrame', 'jewelryCodexFrame', 'gemAuctionFrame'];
       for (let i = 0; i < frames.length; i++) {
         const f = document.getElementById(frames[i]);
         if (f && f.contentWindow && f.src) {
@@ -4635,7 +4683,8 @@ window.EXCEL_TEMPLATES_B64 = {
         contract: 'navContractBtn',
         photo: 'navPhotoBtn',
         tracker: 'navTrackerBtn',
-        codex: 'navCodexBtn'
+        codex: 'navCodexBtn',
+        auction: 'navAuctionBtn'
       };
       Object.keys(map).forEach(function(k) {
         const el = document.getElementById(map[k]);
@@ -4646,14 +4695,17 @@ window.EXCEL_TEMPLATES_B64 = {
     function setEmbedScrollCollapsed(collapsed) {
       const cBar = document.getElementById('codexSubHeader');
       const tBar = document.getElementById('trackerSubHeader');
+      const aBar = document.getElementById('auctionSubHeader');
       if (collapsed) {
         document.body.classList.add('embed-scroll-compact');
         if (cBar) cBar.classList.add('is-collapsed');
         if (tBar) tBar.classList.add('is-collapsed');
+        if (aBar) aBar.classList.add('is-collapsed');
       } else {
         document.body.classList.remove('embed-scroll-compact');
         if (cBar) cBar.classList.remove('is-collapsed');
         if (tBar) tBar.classList.remove('is-collapsed');
+        if (aBar) aBar.classList.remove('is-collapsed');
       }
     }
 
@@ -4668,10 +4720,12 @@ window.EXCEL_TEMPLATES_B64 = {
       const photoView = document.getElementById('photoFormView');
       const trackerView = document.getElementById('priceTrackerView');
       const codexView = document.getElementById('jewelryCodexView');
+      const auctionView = document.getElementById('gemAuctionView');
       const contractCard = document.getElementById('contractMainCard');
       if (photoView) photoView.classList.add('hidden');
       if (trackerView) trackerView.classList.add('hidden');
       if (codexView) codexView.classList.add('hidden');
+      if (auctionView) auctionView.classList.add('hidden');
       if (contractCard) contractCard.classList.remove('hidden');
       document.body.classList.remove('embed-view-active');
       setEmbedScrollCollapsed(false);
@@ -4720,6 +4774,8 @@ window.EXCEL_TEMPLATES_B64 = {
         openPriceTrackerView('contract');
       } else if (startView === 'codex') {
         openJewelryCodexView('contract');
+      } else if (startView === 'auction' || startView === 'auctions') {
+        openGemAuctionView('contract');
       }
     };
 
@@ -4733,6 +4789,12 @@ window.EXCEL_TEMPLATES_B64 = {
     function hideJewelryCodexLoading() {
       clearTimeout(jewelryCodexLoadTimer);
       const overlay = document.getElementById('codexLoadingOverlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function hideGemAuctionLoading() {
+      clearTimeout(gemAuctionLoadTimer);
+      const overlay = document.getElementById('auctionLoadingOverlay');
       if (overlay) overlay.classList.add('hidden');
     }
 
@@ -4764,6 +4826,15 @@ window.EXCEL_TEMPLATES_B64 = {
           }
         });
       }
+      const aFrame = document.getElementById('gemAuctionFrame');
+      if (aFrame) {
+        aFrame.addEventListener('load', function() {
+          if (gemAuctionLoaded) {
+            hideGemAuctionLoading();
+            syncChildFrameThemes();
+          }
+        });
+      }
     })();
 
     function loadPriceTrackerFrame(forceReload) {
@@ -4787,11 +4858,13 @@ window.EXCEL_TEMPLATES_B64 = {
       const photoView = document.getElementById('photoFormView');
       const trackerView = document.getElementById('priceTrackerView');
       const codexView = document.getElementById('jewelryCodexView');
+      const auctionView = document.getElementById('gemAuctionView');
       const backBtn = document.getElementById('btnBackFromTracker');
 
       if (contractCard) contractCard.classList.add('hidden');
       if (photoView) photoView.classList.add('hidden');
       if (codexView) codexView.classList.add('hidden');
+      if (auctionView) auctionView.classList.add('hidden');
       if (trackerView) trackerView.classList.remove('hidden');
       document.body.classList.add('embed-view-active');
       setEmbedScrollCollapsed(false);
@@ -4857,11 +4930,13 @@ window.EXCEL_TEMPLATES_B64 = {
       const photoView = document.getElementById('photoFormView');
       const trackerView = document.getElementById('priceTrackerView');
       const codexView = document.getElementById('jewelryCodexView');
+      const auctionView = document.getElementById('gemAuctionView');
       const backBtn = document.getElementById('btnBackFromCodex');
 
       if (contractCard) contractCard.classList.add('hidden');
       if (photoView) photoView.classList.add('hidden');
       if (trackerView) trackerView.classList.add('hidden');
+      if (auctionView) auctionView.classList.add('hidden');
       if (codexView) codexView.classList.remove('hidden');
       document.body.classList.add('embed-view-active');
       setEmbedScrollCollapsed(false);
@@ -4885,6 +4960,65 @@ window.EXCEL_TEMPLATES_B64 = {
       setEmbedScrollCollapsed(false);
 
       if (jewelryCodexReturnTo === 'photo') {
+        const photoView = document.getElementById('photoFormView');
+        if (photoView) photoView.classList.remove('hidden');
+        window.setActiveTopNav('photo');
+      } else {
+        const contractCard = document.getElementById('contractMainCard');
+        if (contractCard) contractCard.classList.remove('hidden');
+        window.setActiveTopNav('contract');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    /* ================= 彩寶國際拍賣紀錄 iframe ================= */
+    function loadGemAuctionFrame(forceReload) {
+      const frame = document.getElementById('gemAuctionFrame');
+      const overlay = document.getElementById('auctionLoadingOverlay');
+      if (!frame) return;
+      if (!gemAuctionLoaded || forceReload) {
+        if (overlay) overlay.classList.remove('hidden');
+        clearTimeout(gemAuctionLoadTimer);
+        gemAuctionLoadTimer = setTimeout(hideGemAuctionLoading, 10000);
+        frame.src = buildEmbedUrl(GEM_AUCTION_BASE, forceReload ? ('_t=' + Date.now()) : '');
+        gemAuctionLoaded = true;
+      } else {
+        syncChildFrameThemes();
+      }
+    }
+
+    window.openGemAuctionView = function(fromView) {
+      gemAuctionReturnTo = (fromView === 'photo') ? 'photo' : 'contract';
+      const contractCard = document.getElementById('contractMainCard');
+      const photoView = document.getElementById('photoFormView');
+      const trackerView = document.getElementById('priceTrackerView');
+      const codexView = document.getElementById('jewelryCodexView');
+      const auctionView = document.getElementById('gemAuctionView');
+
+      if (contractCard) contractCard.classList.add('hidden');
+      if (photoView) photoView.classList.add('hidden');
+      if (trackerView) trackerView.classList.add('hidden');
+      if (codexView) codexView.classList.add('hidden');
+      if (auctionView) auctionView.classList.remove('hidden');
+      document.body.classList.add('embed-view-active');
+      setEmbedScrollCollapsed(false);
+
+      window.setActiveTopNav('auction');
+      loadGemAuctionFrame(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.reloadGemAuction = function() {
+      loadGemAuctionFrame(true);
+    };
+
+    window.closeGemAuctionView = function() {
+      const auctionView = document.getElementById('gemAuctionView');
+      if (auctionView) auctionView.classList.add('hidden');
+      document.body.classList.remove('embed-view-active');
+      setEmbedScrollCollapsed(false);
+
+      if (gemAuctionReturnTo === 'photo') {
         const photoView = document.getElementById('photoFormView');
         if (photoView) photoView.classList.remove('hidden');
         window.setActiveTopNav('photo');
