@@ -400,6 +400,7 @@ const CHANEL_BAG_MODELS = [
 const COLOR_NORM_RULES = [
   // 愛馬仕核心熱門專色（優先精準拆出，避免柏金/凱莉不同專色混在一起）
   [/大象灰|ETOUPE|エトゥープ|エトープ|\b18\s*(?:大象灰|ETOUPE)/i, '大象灰 (Etoupe)'],
+  [/^金色\s*\(Gold\)$|金色(?!扣|五金|金具)|香檳金|ドレ|DORE/i, '金色 (Gold)'],
   [/金棕|\b37\s*(?:金棕|GOLD)|GOLD(?!\s*(?:HARDWARE|HW|扣|金具|扣件))|ゴールド(?!金具|系|ハードウェア)/i, '金棕 (Gold)'],
   [/奶昔白|NATA|ナタ|\bI2\b/i, '奶昔白 (Nata)'],
   [/奶油白|粉筆白|CRAIE|クレ|\b10\s*(?:奶油白|CRAIE)/i, '奶油白 (Craie)'],
@@ -428,7 +429,6 @@ const COLOR_NORM_RULES = [
   [/灰色|グリ|GRIS|GRAY|GREY|グレー|プシエール|POUSSIERE/i, '灰色系 (Gris)'],
   [/米色|卡其|駝色|BEIGE|ベージュ|カーキ|CAMEL|キャメル|デュンヌ|DUNE/i, '米色系 (Beige)'],
   [/銀色|SILVER|シルバー|アルジャン|ARGENT/i, '銀色 (Silver)'],
-  [/金色(?!扣|五金|金具)|香檳金|ドレ|DORE/i, '金色 (Gold)'],
 ];
 
 const LEATHER_RULES = [
@@ -604,8 +604,9 @@ const HARDWARE_RULES = [
   [/SO\s*BLACK|黑扣|黑色五金|ブラック金具|ソーブラック/i, '黑扣 (So Black)'],
   [/玫瑰金扣|ROSE\s*GOLD|ローズゴールド|ピンクゴールド/i, '玫瑰金扣 (RGHW)'],
   [/淡金扣|香檳金扣|シャンパンゴールド|LIGHT\s*GOLD/i, '淡金扣 (LGHW)'],
+  [/PALLADIUM\s*\(\s*GOLD\s*\)|パラジウム\s*\(\s*ゴールド\s*\)/i, '金扣 (GHW)'],
   [/銀扣|銀色五金|シルバー|パラジウム|PALLADIUM|\bPHW\b/i, '銀扣 (PHW)'],
-  [/金扣|金色五金|ゴールド金具|GOLD\s*HARDWARE|\bGHW\b|^ゴールド$/i, '金扣 (GHW)'],
+  [/金扣|金色五金|ゴールド金具|GOLD\s*\(\s*ゴールド\s*\)\s*金具|GOLD\s*HARDWARE|\bGHW\b|^ゴールド$/i, '金扣 (GHW)'],
 ];
 
 /**
@@ -613,15 +614,15 @@ const HARDWARE_RULES = [
  */
 export function isNonBagItem(title, categoryHint = '') {
   const s = `${title || ''} ${categoryHint || ''}`;
-  // 明確為小皮件、吊飾、絲巾、鑰匙包等非包款，直接排除（但保留 Kelly To Go / Constance To Go / WOC）
+  // 明確為小皮件、吊飾、絲巾、鑰匙包等非包款，直接排除（但保留 Kelly To Go / Constance To Go / WOC / 胸包）
   if (
-    /(?:長夾|短夾|零錢包|卡片夾|卡夾|名片夾|財布|コインケース|カードケース|キーケース|小馬|RODEO|PEGASE|ロデオ|ペガサス|チャーム|ベアン|アザップ|シルクイン|カルヴィ|バスティア|TWILLY|ツイリー|絲巾|スカーフ|手環|項鍊|耳環|戒指|胸針|皮帶|帽子|鞋子|靴|Tシャツ|ジャケット|カーディガン|ニット|ワンピース|時計|ウォッチ)/i.test(s) &&
-    !/TO\s*GO|トゥーゴー|WOC|チェーンウォレット|WALLET\s*ON\s*CHAIN/i.test(s)
+    /(?:長夾|中夾|短夾|二折|兩折|三折|零錢包|卡片夾|卡夾|名片夾|財布|コインケース|カードケース|キーケース|小馬|RODEO|PEGASE|ロデオ|ペガサス|チャーム|掛飾|吊飾|ベアン|アザップ|シルクイン|カルヴィ|バスティア|TWILLY|ツイリー|絲巾|スカーフ|手環|手鍊|項鍊|耳環|戒指|胸針|皮帶|腰帶|帽子|鞋子|靴|Tシャツ|ジャケット|カーディガン|ニット|ワンピース|腕錶|手錶|腕表|腕時計|時計|ウォッチ)/i.test(s) &&
+    !/TO\s*GO|トゥーゴー|WOC|チェーンウォレット|WALLET\s*ON\s*CHAIN|胸包|腰包|肩背包/i.test(s)
   ) {
     return true;
   }
   // 若明確包含知名包款關鍵字，一定是包
-  if (/BIRKIN|KELLY|CONSTANCE|PICOTIN|LINDY|EVELYNE|GARDEN\s*PARTY|ネオガーデン|BOLIDE|HALZAN|HERBAG|ROULIS|24\/24|GETA|IN-THE-LOOP|JYPSIERE|BRIDE-A-BRAC|HAC\s*A\s*DOS|アッカド|FLAP|BOY\s*CHANEL|CHANEL\s*19|CHANEL\s*22|WOC|COCO\s*HANDLE|GABRIELLE|VANITY|DEAUVILLE|柏金|凱莉|康康|菜籃子|琳迪|花園|保齡球|口蓋包|翻蓋包|肩背包|手提包|斜背包|後背包|托特包|水桶包|手拿包|バッグ|バーキン|ケリー|ピコタン|リンディ|エヴリン|ボリード|コンスタンス|マトラッセ/i.test(s)) {
+  if (/BIRKIN|KELLY|CONSTANCE|PICOTIN|LINDY|EVELYNE|GARDEN\s*PARTY|ネオガーデン|BOLIDE|HALZAN|HERBAG|ROULIS|24\/24|GETA|IN-THE-LOOP|JYPSIERE|BRIDE-A-BRAC|HAC\s*A\s*DOS|アッカド|FLAP|BOY\s*CHANEL|HANDLE\s*BOY|BOY\s*(?:20|25|28|30)|TOP\s*HANDLE|CHANEL\s*19|CHANEL\s*22|CHANEL\s*25|WOC|COCO\s*HANDLE|GABRIELLE|VANITY|DEAUVILLE|柏金|凱莉|康康|菜籃子|琳迪|花園|保齡球|口蓋包|翻蓋包|兩用包|圓筒包|腕包|腰包|胸包|肩背包|手提包|斜背包|後背包|托特包|水桶包|手拿包|バッグ|バーキン|ケリー|ピコタン|リンディ|エヴリン|ボリード|コンスタンス|マトラッセ/i.test(s)) {
     return false;
   }
   return true;
@@ -676,10 +677,34 @@ export function extractBagStamp(brand, text) {
   return null;
 }
 
+export function stripHardwareFromColorText(colorText) {
+  return String(colorText || '')
+    // 剝除括號內五金說明，例如 (金具：ゴールド金具)、（金具：シルバー金具）
+    .replace(/[（(]\s*金具[：:][^）)]*[）)]/gi, ' ')
+    // 剝除 KOMEHYO 斜線後的五金欄，例如 / PALLADIUM(GOLD)/パラジウム(ゴールド)金具、/ GOLD(ゴールド)金具、/ YELLOW GOLD(ダイヤ)、/ PERMA BRASS(GOLD)金具
+    .replace(/\/\s*(?:PALLADIUM|PARADIUM|SILVER|GOLD|YELLOW\s*GOLD|WHITE\s*GOLD|PINK\s*GOLD|ROSE\s*GOLD|CHAMPAGNE\s*GOLD|LIGHT\s*GOLD|MAT\s*GOLD|MATTE\s*GOLD|BRUSHED\s*GOLD|PERMA\s*BRASS|RUTHENIUM|BLACK|パラジウム|シルバー|ゴールド|ピンクゴールド|ローズゴールド|シャンパンゴールド|ルテニウム|ブラック)[^/]*(?:\/\s*[^/]*金具|金具|\([^)]*\))/gi, ' ')
+    // 剝除單段金具字樣
+    .replace(/[^/\s,、]*?(?:ゴールド|シルバー|ピンクゴールド|ローズゴールド|シャンパンゴールド|パラジウム|ブラック|GOLD|SILVER|ROSE\s*GOLD|PALLADIUM|RUTHENIUM|PERMA\s*BRASS)(?:\s*\([^)]*\))?\s*金具/gi, ' ')
+    .replace(/\b(?:GOLD|SILVER|ROSE\s*GOLD|CHAMPAGNE\s*GOLD|LIGHT\s*GOLD|MAT\s*GOLD|YELLOW\s*GOLD|PALLADIUM|RUTHENIUM)\s*(?:HARDWARE|HW)\b/gi, ' ')
+    .replace(/\b(?:PHW|GHW|RGHW|LGHW|SHW|BHW)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function normalizeBagColor(colorText) {
-  const s = String(colorText || '');
+  const cleaned = stripHardwareFromColorText(colorText);
+  if (!cleaned) return null;
+  // 雙色／多色包（例：BLACK+BORDEAUX(ブラック+ボルドー)）優先取第一段主色
+  if (/[+＋]/.test(cleaned)) {
+    const primary = cleaned.split(/[+＋]/)[0].trim();
+    if (primary) {
+      for (const [re, label] of COLOR_NORM_RULES) {
+        if (re.test(primary)) return label;
+      }
+    }
+  }
   for (const [re, label] of COLOR_NORM_RULES) {
-    if (re.test(s)) return label;
+    if (re.test(cleaned)) return label;
   }
   return null;
 }

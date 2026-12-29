@@ -218,7 +218,139 @@ async function loadOverview() {
     })
     .join('');
 
-  await loadEvents();
+  await Promise.all([loadOverviewTurnover(), loadEvents()]);
+}
+
+let ovColSortKey = null; // 'active' | 'delisted' | 'rate' | 'days' | null
+let ovColSortDir = 'desc'; // 'asc' | 'desc'
+
+function updateOvSortButtons() {
+  document.querySelectorAll('.ov-sort-btn').forEach((btn) => {
+    const key = btn.dataset.ovSort;
+    const icon = btn.querySelector('.ov-sort-icon');
+    const isActive = key === ovColSortKey;
+    btn.classList.toggle('is-active', isActive);
+    if (icon) {
+      icon.textContent = isActive ? (ovColSortDir === 'asc' ? '↑' : '↓') : '⇅';
+    }
+  });
+}
+
+async function loadOverviewTurnover() {
+  const tbody = $('ovTurnoverBody');
+  if (!tbody) return;
+  const brand = $('ovTurnoverBrand')?.value || 'all';
+  const sort = $('ovTurnoverSort')?.value || 'total';
+  const qs = new URLSearchParams({ brand, status: 'all', sort: 'default' });
+  const data = await api(`/api/compare/watches?${qs}`);
+
+  const badge = $('ovTurnoverWindowBadge');
+  if (badge && data.baselineDate) {
+    badge.textContent = `${data.baselineDate} 起（共 ${data.trackingDays} 天）`;
+  }
+  const noteEl = $('ovTurnoverNote');
+  if (noteEl && data.baselineDate) {
+    noteEl.innerHTML = `公式：<strong>去化率 ＝ 已下架 ÷（在架 ＋ 已下架）</strong>，預設依<strong>「在架＋下架總數」由多到少</strong>排序（僅列已下架 ≥ 2 隻之型號）；可直接點擊下方欄位標題快速切換升降冪。`;
+  }
+
+  const allGroups = data.groups || [];
+  const allDelisted = allGroups.filter((g) => g.delisted_cnt > 0);
+  const multiDelisted = allDelisted.filter((g) => g.delisted_cnt >= 2);
+  let rows = (multiDelisted.length >= 5 ? multiDelisted : allDelisted).slice();
+
+  const dirMul = ovColSortDir === 'asc' ? 1 : -1;
+  rows.sort((a, b) => {
+    if (ovColSortKey === 'active') {
+      return dirMul * (a.active_cnt - b.active_cnt) || (b.delisted_cnt - a.delisted_cnt);
+    }
+    if (ovColSortKey === 'delisted') {
+      return dirMul * (a.delisted_cnt - b.delisted_cnt) || (b.sell_through_pct - a.sell_through_pct);
+    }
+    if (ovColSortKey === 'rate') {
+      return dirMul * (a.sell_through_pct - b.sell_through_pct) || ((b.active_cnt + b.delisted_cnt) - (a.active_cnt + a.delisted_cnt));
+    }
+    if (ovColSortKey === 'days') {
+      const ad = a.true_new_avg_days ?? a.avg_delist_days;
+      const bd = b.true_new_avg_days ?? b.avg_delist_days;
+      if (ad == null && bd == null) return 0;
+      if (ad == null) return 1;
+      if (bd == null) return -1;
+      return dirMul * (ad - bd) || (b.delisted_cnt - a.delisted_cnt);
+    }
+    if (sort === 'total') {
+      const ta = a.active_cnt + a.delisted_cnt;
+      const tb = b.active_cnt + b.delisted_cnt;
+      return (tb - ta) || (b.sell_through_pct - a.sell_through_pct) || (b.delisted_cnt - a.delisted_cnt);
+    }
+    if (sort === 'fastest') {
+      const ad = a.true_new_avg_days ?? a.avg_delist_days ?? 9999;
+      const bd = b.true_new_avg_days ?? b.avg_delist_days ?? 9999;
+      return (ad - bd) || (b.delisted_cnt - a.delisted_cnt);
+    }
+    if (sort === 'delisted') {
+      return (b.delisted_cnt - a.delisted_cnt) || (b.sell_through_pct - a.sell_through_pct);
+    }
+    return (b.sell_through_pct - a.sell_through_pct) || ((b.active_cnt + b.delisted_cnt) - (a.active_cnt + a.delisted_cnt));
+  });
+  rows = rows.slice(0, 15);
+  updateOvSortButtons();
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">目前沒有符合條件的已下架手錶紀錄</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((g) => {
+      const heatCls = g.heat_score >= 3 ? 'tag-up' : g.heat_score >= 2 ? 'tag-gold' : 'tag-muted';
+      const heatHtml = g.heat_label ? `<span class="tag ${heatCls}">${esc(g.heat_label)}</span>` : '-';
+      const daysHtml =
+        g.true_new_avg_days != null
+          ? `<strong>${g.true_new_avg_days} 天</strong><div class="event-item-meta">新上架 n=${g.true_new_delist_cnt}</div>`
+          : (g.avg_delist_days != null
+            ? `<strong>約 ${g.avg_delist_days} 天</strong><div class="event-item-meta">含首日庫存</div>`
+            : '-');
+      const thumb = g.sample_image ? './' + esc(g.sample_image.replace(/^\/+/, '')) : PLACEHOLDER_IMG;
+      const priceHtml = g.min_price ? `<span style="color:var(--price-main);font-weight:700">${fmtTwd(g.min_price)}</span>` : '<span style="color:var(--muted)">電洽</span>';
+      return `<tr style="cursor:pointer" onclick="jumpToWatchCompare('${esc(g.model_base)}')">
+        <td>${heatHtml}</td>
+        <td><strong>${esc(g.brand)}</strong></td>
+        <td>
+          <div class="event-item-cell">
+            <img class="event-thumb" src="${thumb}" loading="lazy" alt="" onerror="this.src='${PLACEHOLDER_IMG}'" />
+            <div>
+              <strong>${esc(g.model_base)}</strong>
+              <div class="event-item-meta">${esc(g.series || '')}</div>
+            </div>
+          </div>
+        </td>
+        <td><strong>${g.active_cnt}</strong></td>
+        <td><strong>${g.delisted_cnt}</strong></td>
+        <td><strong style="color:var(--green)">${g.sell_through_pct}%</strong><div class="event-item-meta">${g.delisted_cnt}/${g.active_cnt + g.delisted_cnt}</div></td>
+        <td>${daysHtml}</td>
+        <td>${priceHtml}</td>
+      </tr>`;
+    })
+    .join('');
+}
+document.querySelectorAll('.ov-sort-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.ovSort;
+    if (ovColSortKey === key) {
+      ovColSortDir = ovColSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      ovColSortKey = key;
+      ovColSortDir = key === 'days' ? 'asc' : 'desc';
+    }
+    loadOverviewTurnover();
+  });
+});
+if ($('ovTurnoverBrand')) $('ovTurnoverBrand').addEventListener('change', loadOverviewTurnover);
+if ($('ovTurnoverSort')) {
+  $('ovTurnoverSort').addEventListener('change', () => {
+    ovColSortKey = null;
+    loadOverviewTurnover();
+  });
 }
 
 async function loadEvents() {
@@ -289,9 +421,9 @@ async function loadGold() {
         <td><strong>${esc(r.metal_label)}</strong></td>
         <td>${esc(r.unit)}</td>
         <td>${r.gck99?.sell_price != null ? r.gck99.sell_price.toLocaleString() : '-'}</td>
-        <td style="color:#fde047;font-weight:700">${r.gck99?.buy_price != null ? r.gck99.buy_price.toLocaleString() : '-'}</td>
+        <td style="color:var(--price-main);font-weight:700">${r.gck99?.buy_price != null ? r.gck99.buy_price.toLocaleString() : '-'}</td>
         <td>${r.allbeauty?.sell_price != null ? r.allbeauty.sell_price.toLocaleString() : '-'}</td>
-        <td style="color:#fde047;font-weight:700">${r.allbeauty?.buy_price != null ? r.allbeauty.buy_price.toLocaleString() : '-'}</td>
+        <td style="color:var(--price-main);font-weight:700">${r.allbeauty?.buy_price != null ? r.allbeauty.buy_price.toLocaleString() : '-'}</td>
         <td>${fmtDiff(r.gck99?.sell_price, r.allbeauty?.sell_price, false)}</td>
         <td>${fmtDiff(r.gck99?.buy_price, r.allbeauty?.buy_price, true)}</td>
       </tr>`
@@ -577,7 +709,7 @@ async function loadMsrp() {
           <td><strong style="color:#38bdf8;">${msrpRange}</strong></td>
           <td style="color:var(--muted);">${esc(r.price_date || '-')}</td>
           <td>${r.item_count > 0 ? `<span class="tag tag-active">${r.store_count} 家店 / ${r.item_count} 隻</span>` : '<span class="tag tag-muted">無現貨</span>'}</td>
-          <td style="font-weight:700;color:#fde047;">${r.market_min != null ? fmtTwd(r.market_min) : '-'}</td>
+          <td style="font-weight:700;color:var(--price-main);">${r.market_min != null ? fmtTwd(r.market_min) : '-'}</td>
           <td>${r.market_avg != null ? fmtTwd(r.market_avg) : '-'}</td>
           <td>${premiumTag(r.premium_avg_pct, r.spread_avg)}</td>
           <td>${actionBtn}</td>
@@ -636,6 +768,7 @@ async function loadCompareWatches(modelBase = null) {
     dial: $('cwDial').value,
     year: $('cwYear').value,
     status: $('cwStatus').value,
+    sort: $('cwSort') ? $('cwSort').value : 'default',
     q: $('cwSearch').value.trim(),
   });
   if (modelBase) qs.set('model_base', modelBase);
@@ -643,14 +776,37 @@ async function loadCompareWatches(modelBase = null) {
   const data = await api(`/api/compare/watches?${qs}`);
   const box = $('cwContent');
 
+  const heatBadgeHtml = (g) => {
+    if (!g || !g.heat_label) return '';
+    const cls = g.heat_score >= 3 ? 'tag-up' : g.heat_score >= 2 ? 'tag-gold' : 'tag-muted';
+    return `<span class="tag ${cls}" style="font-size:11px;">${esc(g.heat_label)}</span>`;
+  };
+  const turnoverLineHtml = (g) => {
+    if (!g) return '';
+    if (!g.delisted_cnt) {
+      return `<div style="font-size:11px; color:var(--muted); margin-top:3px;">去化：尚無下架紀錄${g.avg_active_days != null ? `（在架均 ${g.avg_active_days} 天）` : ''}</div>`;
+    }
+    const dayPart =
+      g.true_new_avg_days != null
+        ? `新上架均 <strong>${g.true_new_avg_days} 天</strong> (n=${g.true_new_delist_cnt})`
+        : `含首日庫存均 <strong>${g.avg_delist_days} 天</strong>`;
+    return `<div style="font-size:11px; color:var(--text); margin-top:4px; display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
+      ${heatBadgeHtml(g)}
+      <span>去化 <strong>${g.sell_through_pct}%</strong>｜下架 ${g.delisted_cnt} 隻｜${dayPart}</span>
+    </div>`;
+  };
+
   if (data.mode === 'summary') {
     if (!data.groups.length) {
       box.innerHTML = '<div class="empty">找不到符合條件的手錶型號</div>';
       return;
     }
+    const windowNote = data.baselineDate
+      ? `｜追蹤區間：${esc(data.baselineDate)} 起（共 ${data.trackingDays} 天），去化率不受天數限制，下架天數隨每日累積更準確`
+      : '';
     box.innerHTML = `
       <div style="font-size:13px; color:var(--muted); margin-bottom:12px;">
-        共找到 ${data.groups.length} 個型號（優先排序多家店皆有庫存的型號，點擊任一型號展開各店並排對比）
+        共找到 ${data.groups.length} 個型號（點擊任一型號展開各店並排對比${windowNote}）
       </div>
       <div class="compare-summary-grid">
         ${data.groups
@@ -663,10 +819,11 @@ async function loadCompareWatches(modelBase = null) {
                   <span class="tag ${g.store_count > 1 ? 'tag-active' : 'tag-muted'}">${g.store_count} 家店 / ${g.item_count} 隻</span>
                 </div>
                 <div style="font-size:16px; font-weight:800; margin:2px 0;">${esc(g.model_base)} <span style="font-size:12px;color:var(--muted);font-weight:500;">${esc(g.series || '')}</span></div>
-                <div style="font-size:13px; color:#fde047; font-weight:700;">
+                <div style="font-size:13px; color:var(--price-main); font-weight:700;">
                   ${g.min_price ? `${fmtTwd(g.min_price)}${g.max_price && g.max_price !== g.min_price ? ' ～ ' + fmtTwd(g.max_price) : ''}` : '多數電洽'}
                 </div>
                 ${g.msrp_twd ? `<div style="font-size:11px; margin-top:3px; display:flex; flex-wrap:wrap; align-items:center; gap:5px;"><span style="color:var(--blue);">公價 ${fmtTwd(g.msrp_twd)}</span> ${premiumTag(g.premium_min_pct)}</div>` : ''}
+                ${turnoverLineHtml(g)}
                 <div style="font-size:11px; color:var(--muted); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                   店家：${esc(g.store_names || '-')}
                 </div>
@@ -703,12 +860,28 @@ async function loadCompareWatches(modelBase = null) {
           </div>`
         : '';
 
+    const to = data.turnover;
+    const turnoverKpiHtml = to
+      ? `<div class="kpi">
+          <div class="label">上架 → 下架去化速度 ${to.heat_label ? `<span style="margin-left:4px;">${esc(to.heat_label)}</span>` : ''}</div>
+          <div class="value" style="font-size:21px; color:var(--gold);">
+            ${to.delisted_cnt ? (to.true_new_avg_days != null ? `${to.true_new_avg_days} 天` : `${to.avg_delist_days} 天*`) : '暫無下架'}
+          </div>
+          <div class="sub">
+            去化率 <strong>${to.sell_through_pct}%</strong>（已下架 ${to.delisted_cnt} / 在架 ${to.active_cnt}）
+            ${to.true_new_delist_cnt ? `｜新上架實測 n=${to.true_new_delist_cnt}` : (to.delisted_cnt ? '｜*含首日庫存' : '')}
+            ${to.avg_active_days != null ? `｜在架均 ${to.avg_active_days} 天` : ''}
+          </div>
+        </div>`
+      : '';
+
     box.innerHTML = `
       <div class="kpi-grid">
         <div class="kpi"><div class="label">對比型號</div><div class="value">${esc(data.model_base)}</div><div class="sub">共 ${data.storeCount} 家店、${data.total} 隻實錶</div></div>
         <div class="kpi"><div class="label">Horoguides 原廠公價基準</div><div class="value" style="color:var(--blue);font-size:21px;">${msrpText}</div><div class="sub">${msrp ? `基準月 ${esc(msrp.price_date || '-')}${msrp.is_discontinued ? '（已停產）' : '（現行款）'}` : '未收錄或古董停產款'}</div></div>
         <div class="kpi"><div class="label">二手市場最低 / 均價</div><div class="value" style="color:var(--green);font-size:21px;">${fmtTwd(data.minPrice)}</div><div class="sub">均價 ${fmtTwd(data.avgPrice)} ｜ 最高 ${fmtTwd(data.maxPrice)}</div></div>
         <div class="kpi"><div class="label">二手均價 vs 原廠公價</div><div class="value" style="font-size:20px;margin-top:4px;">${premiumTag(data.premiumAvgPct)}</div><div class="sub">最低價對公價：${data.premiumMinPct != null ? (data.premiumMinPct > 0 ? '+' : '') + data.premiumMinPct + '%' : '-'} ｜ 店間價差 ${spread != null ? fmtTwd(spread) : '-'}</div></div>
+        ${turnoverKpiHtml}
       </div>
       ${msrpVariantsHtml}
       <div class="compare-matrix">
@@ -726,7 +899,7 @@ async function loadCompareWatches(modelBase = null) {
                       <img src="${esc(imgSrc(it))}" onerror="this.src='${PLACEHOLDER_IMG}'" />
                       <div class="mini-item-info">
                         <div style="display:flex; justify-content:space-between; gap:4px; align-items:center;">
-                          <span style="color:#fde047; font-size:14px; font-weight:800;">${fmtTwd(it.latest_price_twd, it.price_note)}</span>
+                          <span style="color:var(--price-main); font-size:14px; font-weight:800;">${fmtTwd(it.latest_price_twd, it.price_note)}</span>
                           ${statusTag(it.status, it.delisted_date)}
                         </div>
                         <div style="margin:3px 0; font-weight:600; color:var(--text); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -754,6 +927,7 @@ window.loadCompareWatches = loadCompareWatches;
 $('cwBtn').addEventListener('click', () => loadCompareWatches(selectedWatchModel));
 $('cwBackBtn').addEventListener('click', () => loadCompareWatches(null));
 $('cwSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCompareWatches(null); });
+if ($('cwSort')) $('cwSort').addEventListener('change', () => loadCompareWatches(null));
 for (const id of ['cwBrand', 'cwSeries', 'cwDial', 'cwYear', 'cwStatus']) {
   $(id).addEventListener('change', async () => {
     await syncCompareWatchFilters();
@@ -768,7 +942,7 @@ async function loadCompareBags(bagModel = null, bagSize = null, bagColor = null)
   selectedBagKey = bagModel ? { bagModel, bagSize, bagColor } : null;
   $('cbBackBtn').style.display = bagModel ? 'inline-flex' : 'none';
 
-  const splitMode = $('cbSplitMode').value || 'bk';
+  const splitMode = 'bk';
   const effectiveColor = bagModel
     ? (bagColor !== null ? bagColor : $('cbColor').value)
     : $('cbColor').value;
@@ -839,7 +1013,7 @@ async function loadCompareBags(bagModel = null, bagSize = null, bagColor = null)
                     <span class="tag tag-blue">${esc(g.bag_size)}</span>
                     ${colorBadge}
                   </div>
-                  <div style="font-size:13px; color:#fde047; font-weight:700;">
+                  <div style="font-size:13px; color:var(--price-main); font-weight:700;">
                     ${g.min_price_twd ? `${fmtTwd(g.min_price_twd)}${g.max_price_twd && g.max_price_twd !== g.min_price_twd ? ' ～ ' + fmtTwd(g.max_price_twd) : ''}` : '無報價'}
                   </div>
                   <div style="font-size:11px; color:var(--muted); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
@@ -893,7 +1067,7 @@ async function loadCompareBags(bagModel = null, bagSize = null, bagColor = null)
                         <img src="${esc(imgSrc(it))}" loading="lazy" onerror="this.src='${PLACEHOLDER_IMG}'" />
                         <div class="mini-item-info">
                           <div style="display:flex; justify-content:space-between; gap:4px; align-items:center;">
-                            <span style="color:#fde047; font-size:14px; font-weight:800;">${fmtTwd(it.latest_price_twd, it.price_note)}</span>
+                            <span style="color:var(--price-main); font-size:14px; font-weight:800;">${fmtTwd(it.latest_price_twd, it.price_note)}</span>
                             ${statusTag(it.status, it.delisted_date)}
                           </div>
                           ${it.currency !== 'TWD' && it.latest_price ? `<div style="font-size:11px; color:var(--muted);">原價：${fmtNative(it.latest_price, it.currency)} ${esc(it.price_note || '')}</div>` : ''}
@@ -940,7 +1114,6 @@ window.loadCompareBags = loadCompareBags;
 $('cbBtn').addEventListener('click', () =>
   loadCompareBags(selectedBagKey?.bagModel, selectedBagKey?.bagSize, selectedBagKey ? selectedBagKey.bagColor : null)
 );
-$('cbSplitMode').addEventListener('change', () => loadCompareBags(null, null, null));
 $('cbBackBtn').addEventListener('click', () => loadCompareBags(null, null, null));
 $('cbSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCompareBags(null, null, null); });
 for (const id of ['cbBrand', 'cbModel', 'cbSize', 'cbColor', 'cbLeather', 'cbHardware', 'cbYear', 'cbStatus']) {
@@ -1130,7 +1303,7 @@ async function openItemModal(id) {
       <span style="font-size:12px; color:var(--muted);">最新價格</span>
       ${statusTag(it.status, it.delisted_date)}
     </div>
-    <div style="font-size:22px; font-weight:800; color:#fde047; margin-top:4px;">${fmtTwd(it.latest_price_twd, it.price_note)}</div>
+    <div style="font-size:22px; font-weight:800; color:var(--price-main); margin-top:4px;">${fmtTwd(it.latest_price_twd, it.price_note)}</div>
     ${it.currency !== 'TWD' && it.latest_price ? `<div style="font-size:12px; color:var(--muted);">原幣價格：${fmtNative(it.latest_price, it.currency)} ${esc(it.price_note || '')}</div>` : ''}
     ${msrpLineHtml}
     <div style="font-size:11px; color:var(--muted); margin-top:6px;">首次記錄：${esc(it.first_seen_date)} ｜ 最後在架：${esc(it.last_seen_date)}${it.delisted_date ? ` ｜ 下架日：${esc(it.delisted_date)}` : ''}</div>
@@ -1307,6 +1480,93 @@ $('btnSync').addEventListener('click', async () => {
     }, { passive: true });
   }
 })();
+
+// ==================== 全站「重設篩選」按鈕 ====================
+if ($('ovTurnoverResetBtn')) {
+  $('ovTurnoverResetBtn').addEventListener('click', () => {
+    ovColSortKey = null;
+    ovColSortDir = 'desc';
+    $('ovTurnoverBrand').value = 'all';
+    $('ovTurnoverSort').value = 'total';
+    loadOverviewTurnover();
+  });
+}
+if ($('eventResetBtn')) {
+  $('eventResetBtn').addEventListener('click', () => {
+    $('eventCategoryFilter').value = 'all';
+    $('eventTypeFilter').value = 'all';
+    loadEvents();
+  });
+}
+if ($('msrpResetBtn')) {
+  $('msrpResetBtn').addEventListener('click', () => {
+    $('msrpBrand').value = 'all';
+    $('msrpMarket').value = 'matched';
+    $('msrpDisc').value = 'all';
+    $('msrpSort').value = 'stores_desc';
+    $('msrpSearch').value = '';
+    loadMsrp();
+  });
+}
+if ($('cwResetBtn')) {
+  $('cwResetBtn').addEventListener('click', async () => {
+    $('cwBrand').value = 'all';
+    $('cwSeries').value = 'all';
+    $('cwDial').value = 'all';
+    $('cwYear').value = 'all';
+    $('cwStatus').value = 'active';
+    if ($('cwSort')) $('cwSort').value = 'default';
+    $('cwSearch').value = '';
+    await syncCompareWatchFilters();
+    loadCompareWatches(null);
+  });
+}
+if ($('cbResetBtn')) {
+  $('cbResetBtn').addEventListener('click', async () => {
+    $('cbBrand').value = 'all';
+    $('cbModel').value = 'all';
+    $('cbSize').value = 'all';
+    $('cbColor').value = 'all';
+    $('cbLeather').value = 'all';
+    $('cbHardware').value = 'all';
+    $('cbYear').value = 'all';
+    $('cbStatus').value = 'active';
+    $('cbSearch').value = '';
+    await syncCompareBagFilters();
+    loadCompareBags(null, null, null);
+  });
+}
+if ($('wResetBtn')) {
+  $('wResetBtn').addEventListener('click', async () => {
+    $('wStore').value = 'all';
+    $('wBrand').value = 'all';
+    $('wSeries').value = 'all';
+    $('wDial').value = 'all';
+    $('wYear').value = 'all';
+    $('wStatus').value = 'active';
+    $('wSort').value = 'newest';
+    $('wQuery').value = '';
+    await syncWatchListFilters();
+    loadWatches(1);
+  });
+}
+if ($('bResetBtn')) {
+  $('bResetBtn').addEventListener('click', async () => {
+    $('bStore').value = 'all';
+    $('bBrand').value = 'all';
+    $('bModel').value = 'all';
+    $('bSize').value = 'all';
+    $('bColor').value = 'all';
+    $('bLeather').value = 'all';
+    $('bHardware').value = 'all';
+    $('bYear').value = 'all';
+    $('bStatus').value = 'active';
+    $('bSort').value = 'newest';
+    $('bQuery').value = '';
+    await syncBagListFilters();
+    loadBags(1);
+  });
+}
 
 // 啟動預設頁籤
 loadOverview();

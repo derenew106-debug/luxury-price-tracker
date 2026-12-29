@@ -393,6 +393,116 @@
       return true;
     });
 
+    const sortBy = p.get('sort') || 'default';
+
+    // 計算全庫各型號之「上架→下架天數」與「去化率」（不受 status 篩選影響）
+    const DAY_MS = 86400000;
+    const parseDayMs = (s) => {
+      if (!s) return null;
+      const t = Date.parse(`${String(s).slice(0, 10)}T00:00:00Z`);
+      return Number.isFinite(t) ? t : null;
+    };
+    let baselineDate = null;
+    let latestDate = null;
+    for (const w of watches) {
+      if (w.first_seen_date && (!baselineDate || w.first_seen_date < baselineDate)) baselineDate = w.first_seen_date;
+      const d = w.last_seen_date || w.delisted_date;
+      if (d && (!latestDate || d > latestDate)) latestDate = d;
+    }
+    const baselineMs = parseDayMs(baselineDate);
+    const latestMs = parseDayMs(latestDate);
+    const trackingDays = baselineMs != null && latestMs != null ? Math.max(1, Math.round((latestMs - baselineMs) / DAY_MS) + 1) : null;
+
+    const lifeMap = new Map();
+    for (const w of watches) {
+      if (!w.model_base) continue;
+      const k = `${w.brand}|${w.model_base}`;
+      let l = lifeMap.get(k);
+      if (!l) {
+        l = {
+          active_cnt: 0,
+          delisted_cnt: 0,
+          new_active_cnt: 0,
+          new_delisted_cnt: 0,
+          delistDaysAll: [],
+          delistDaysNew: [],
+          activeDays: [],
+        };
+        lifeMap.set(k, l);
+      }
+      const isNewAfterBaseline = Boolean(baselineDate && w.first_seen_date && w.first_seen_date > baselineDate);
+      const fMs = parseDayMs(w.first_seen_date);
+      if (w.status === 'active') {
+        l.active_cnt++;
+        if (isNewAfterBaseline) l.new_active_cnt++;
+        if (fMs != null && latestMs != null && latestMs >= fMs) {
+          l.activeDays.push(Math.round((latestMs - fMs) / DAY_MS));
+        }
+      } else {
+        l.delisted_cnt++;
+        if (isNewAfterBaseline) l.new_delisted_cnt++;
+        const dMs = parseDayMs(w.delisted_date || w.last_seen_date);
+        if (fMs != null && dMs != null && dMs >= fMs) {
+          const days = Math.round((dMs - fMs) / DAY_MS);
+          l.delistDaysAll.push(days);
+          if (isNewAfterBaseline) l.delistDaysNew.push(days);
+        }
+      }
+    }
+    const avgOf = (arr) => (arr.length ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10 : null);
+    const getLife = (brandKey, mb) => {
+      const l = lifeMap.get(`${brandKey}|${mb}`);
+      if (!l) {
+        return {
+          active_cnt: 0,
+          delisted_cnt: 0,
+          new_active_cnt: 0,
+          new_delisted_cnt: 0,
+          sell_through_pct: 0,
+          new_sell_through_pct: null,
+          avg_delist_days: null,
+          true_new_avg_days: null,
+          true_new_delist_cnt: 0,
+          avg_active_days: null,
+          heat_label: null,
+          heat_score: 0,
+        };
+      }
+      const total = l.active_cnt + l.delisted_cnt;
+      const newTotal = l.new_active_cnt + l.new_delisted_cnt;
+      const sell_through_pct = total > 0 ? Math.round((l.delisted_cnt / total) * 100) : 0;
+      const new_sell_through_pct = newTotal > 0 ? Math.round((l.new_delisted_cnt / newTotal) * 100) : null;
+      const avg_delist_days = avgOf(l.delistDaysAll);
+      const true_new_avg_days = avgOf(l.delistDaysNew);
+      const avg_active_days = avgOf(l.activeDays);
+      let heat_label = null;
+      let heat_score = 0;
+      if ((new_sell_through_pct != null && new_sell_through_pct >= 25 && l.new_delisted_cnt >= 2) || (true_new_avg_days != null && true_new_avg_days <= 3 && l.delistDaysNew.length >= 2)) {
+        heat_label = '🔥 極熱門';
+        heat_score = 3;
+      } else if ((sell_through_pct >= 15 && l.delisted_cnt >= 2) || (avg_delist_days != null && avg_delist_days <= 5 && l.delisted_cnt >= 3)) {
+        heat_label = '⚡ 熱門';
+        heat_score = 2;
+      } else if (l.delisted_cnt >= 1) {
+        heat_label = '● 穩定';
+        heat_score = 1;
+      }
+      return {
+        active_cnt: l.active_cnt,
+        delisted_cnt: l.delisted_cnt,
+        new_active_cnt: l.new_active_cnt,
+        new_delisted_cnt: l.new_delisted_cnt,
+        sell_through_pct,
+        new_sell_through_pct,
+        avg_delist_days,
+        true_new_avg_days,
+        true_new_delist_cnt: l.delistDaysNew.length,
+        avg_active_days,
+        heat_label,
+        heat_score,
+      };
+    };
+
     if (modelBase) {
       const items = filtered
         .filter((w) => w.model_base === modelBase)
@@ -427,6 +537,9 @@
         msrp,
         premiumAvgPct: calcPremiumPct(avgPrice, msrp?.msrp_twd),
         premiumMinPct: calcPremiumPct(minPrice, msrp?.msrp_twd),
+        turnover: primaryBrand ? getLife(primaryBrand, modelBase) : null,
+        trackingDays,
+        baselineDate,
         stores: Object.values(byStore),
         items: enriched,
       };
@@ -465,6 +578,7 @@
         const max_price = g.prices.length ? Math.max(...g.prices) : null;
         const avg_price = g.prices.length ? Math.round(g.prices.reduce((a, b) => a + b, 0) / g.prices.length) : null;
         const m = msrpMap.get(`${g.brand}|${String(g.model_base).toUpperCase()}`);
+        const life = getLife(g.brand, g.model_base);
         return {
           brand: g.brand,
           model_base: g.model_base,
@@ -483,12 +597,26 @@
           msrp_date: m?.price_date ?? null,
           premium_avg_pct: calcPremiumPct(avg_price, m?.msrp_twd),
           premium_min_pct: calcPremiumPct(min_price, m?.msrp_twd),
+          ...life,
         };
       })
-      .sort((a, b) => (b.store_count - a.store_count) || (b.item_count - a.item_count) || a.brand.localeCompare(b.brand) || a.model_base.localeCompare(b.model_base))
+      .sort((a, b) => {
+        if (sortBy === 'hot') {
+          return (b.sell_through_pct - a.sell_through_pct) || (b.delisted_cnt - a.delisted_cnt) || ((a.avg_delist_days ?? 999) - (b.avg_delist_days ?? 999));
+        }
+        if (sortBy === 'fastest') {
+          const ad = a.true_new_avg_days ?? a.avg_delist_days ?? 9999;
+          const bd = b.true_new_avg_days ?? b.avg_delist_days ?? 9999;
+          return (ad - bd) || (b.delisted_cnt - a.delisted_cnt);
+        }
+        if (sortBy === 'delisted') {
+          return (b.delisted_cnt - a.delisted_cnt) || (b.sell_through_pct - a.sell_through_pct);
+        }
+        return (b.store_count - a.store_count) || (b.item_count - a.item_count) || a.brand.localeCompare(b.brand) || a.model_base.localeCompare(b.model_base);
+      })
       .slice(0, 150);
 
-    return { mode: 'summary', groups };
+    return { mode: 'summary', groups, trackingDays, baselineDate };
   }
 
   async function handleCompareBags(p) {

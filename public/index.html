@@ -318,6 +318,27 @@
       padding: 10px 16px; border-radius: 2px; font-size: 13px; display: none;
       box-shadow: none;
     }
+    .ov-sort-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 2px 6px;
+      margin: -2px -6px;
+      border-radius: 2px;
+      font: inherit;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .ov-sort-btn:hover { background: var(--surface); border-color: var(--border-hover); }
+    .ov-sort-btn.is-active { background: var(--surface); border-color: var(--text); color: var(--text); font-weight: 700; }
+    .ov-sort-icon { font-size: 11px; color: var(--muted); }
+    .ov-sort-btn.is-active .ov-sort-icon { color: var(--text); }
   </style>
 </head>
 <body>
@@ -350,19 +371,45 @@
     <!-- 1. 總覽 -->
     <section id="sec-overview" class="section active">
       <div class="kpi-grid" id="overviewKpis"></div>
-      <div class="panel">
+      <div class="panel" id="turnoverOverviewPanel">
         <h2>
-          <span>各店家追蹤狀態與庫存統計</span>
-          <span class="tag tag-muted" id="ratesBadge">匯率載入中...</span>
+          <span>🔥 熱門手錶去化率排行（近 13 天市場賣速）</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="ovTurnoverBrand" class="btn btn-sm">
+              <option value="all">全部品牌</option>
+              <option value="ROLEX">ROLEX</option>
+              <option value="PATEK PHILIPPE">PATEK PHILIPPE</option>
+              <option value="AUDEMARS PIGUET">AUDEMARS PIGUET</option>
+              <option value="A. LANGE & SOHNE">A. LANGE &amp; SÖHNE</option>
+            </select>
+            <select id="ovTurnoverSort" class="btn btn-sm">
+              <option value="total">總量多 → 少（在架＋下架）</option>
+              <option value="hot">去化率高 → 低</option>
+              <option value="fastest">下架天數短 → 長</option>
+              <option value="delisted">已下架數多 → 少</option>
+            </select>
+            <button type="button" class="btn btn-sm" id="ovTurnoverResetBtn">重設</button>
+            <span class="tag tag-muted" id="ovTurnoverWindowBadge">計算中...</span>
+          </div>
         </h2>
+        <div id="ovTurnoverNote" style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+          公式：<strong>去化率 ＝ 已下架 ÷（在架 ＋ 已下架）</strong>，預設僅列出已下架 ≥ 2 隻的型號（避免單隻售出 100% 干擾）；下架均天優先採用首日後「新上架實測」樣本。
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>分類</th><th>店家</th><th>目前在架</th><th>已下架/售出</th><th>累計追蹤</th><th>最近抓取狀態</th><th>最後執行時間</th>
+                <th>熱度</th>
+                <th>品牌</th>
+                <th>型號 / 系列</th>
+                <th><button type="button" class="ov-sort-btn" data-ov-sort="active" title="點此依在架數排序">在架 <span class="ov-sort-icon">⇅</span></button></th>
+                <th><button type="button" class="ov-sort-btn" data-ov-sort="delisted" title="點此依已下架數排序">已下架 <span class="ov-sort-icon">⇅</span></button></th>
+                <th><button type="button" class="ov-sort-btn" data-ov-sort="rate" title="點此依去化率排序">去化率 <span class="ov-sort-icon">⇅</span></button></th>
+                <th><button type="button" class="ov-sort-btn" data-ov-sort="days" title="點此依上架到下架均天排序">上架→下架均天 <span class="ov-sort-icon">⇅</span></button></th>
+                <th>最低二手價</th>
               </tr>
             </thead>
-            <tbody id="storeStatsBody"></tbody>
+            <tbody id="ovTurnoverBody"></tbody>
           </table>
         </div>
       </div>
@@ -382,6 +429,7 @@
               <option value="price_up">僅看漲價</option>
               <option value="new">僅看新上架</option>
             </select>
+            <button type="button" class="btn btn-sm" id="eventResetBtn">重設</button>
           </div>
         </h2>
         <div class="table-wrap">
@@ -390,6 +438,22 @@
               <tr><th>日期</th><th>事件</th><th>店家</th><th>品牌</th><th>貨號</th><th>商品</th><th>變動內容</th></tr>
             </thead>
             <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>
+          <span>各店家追蹤狀態與庫存統計</span>
+          <span class="tag tag-muted" id="ratesBadge">匯率載入中...</span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>分類</th><th>店家</th><th>目前在架</th><th>已下架/售出</th><th>累計追蹤</th><th>最近抓取狀態</th><th>最後執行時間</th>
+              </tr>
+            </thead>
+            <tbody id="storeStatsBody"></tbody>
           </table>
         </div>
       </div>
@@ -452,6 +516,7 @@
         </select>
         <input type="search" id="msrpSearch" placeholder="搜尋型號或系列（例：126500LN、15510ST、5711、Daytona）..." />
         <button class="btn btn-gold" id="msrpBtn">查詢公價對照</button>
+        <button type="button" class="btn" id="msrpResetBtn">重設篩選</button>
       </div>
       <div class="panel">
         <h2>
@@ -506,8 +571,15 @@
           <option value="all">在架 + 已下架</option>
           <option value="gone">僅看已下架</option>
         </select>
+        <select id="cwSort">
+          <option value="default">排序：多店優先</option>
+          <option value="hot">排序：🔥 去化率高 → 低</option>
+          <option value="fastest">排序：⚡ 下架天數短 → 長</option>
+          <option value="delisted">排序：📈 已下架數多 → 少</option>
+        </select>
         <input type="search" id="cwSearch" placeholder="輸入型號或關鍵字（例：126610LN、15510ST、5711）..." />
         <button class="btn btn-gold" id="cwBtn">橫向對比</button>
+        <button type="button" class="btn" id="cwResetBtn">重設篩選</button>
         <button class="btn" id="cwBackBtn" style="display:none;">← 返回全部型號總覽</button>
       </div>
       <div id="cwContent"></div>
@@ -532,13 +604,9 @@
           <option value="all">在架 + 已下架</option>
           <option value="gone">僅看已下架</option>
         </select>
-        <select id="cbSplitMode">
-          <option value="bk">柏金/凱莉按「顏色×尺寸」拆出</option>
-          <option value="all">全部包款按「顏色×尺寸」拆出</option>
-          <option value="none">依「款式×尺寸」合併</option>
-        </select>
         <input type="search" id="cbSearch" placeholder="搜尋款式、顏色、皮革、年份/刻印..." />
         <button class="btn btn-gold" id="cbBtn">橫向對比</button>
+        <button type="button" class="btn" id="cbResetBtn">重設篩選</button>
         <button class="btn" id="cbBackBtn" style="display:none;">← 返回全部款式總覽</button>
       </div>
       <div id="cbContent"></div>
@@ -571,6 +639,7 @@
         </select>
         <input type="search" id="wQuery" placeholder="搜尋型號、面盤、序號、配件..." />
         <button class="btn btn-gold" id="wSearchBtn">查詢</button>
+        <button type="button" class="btn" id="wResetBtn">重設篩選</button>
       </div>
       <div id="wCount" style="font-size:13px; color:var(--muted); margin-bottom:12px;"></div>
       <div class="cards-grid" id="wGrid"></div>
@@ -605,6 +674,7 @@
         </select>
         <input type="search" id="bQuery" placeholder="搜尋款式、顏色、皮革、年份/刻印、貨號..." />
         <button class="btn btn-gold" id="bSearchBtn">查詢</button>
+        <button type="button" class="btn" id="bResetBtn">重設篩選</button>
       </div>
       <div id="bCount" style="font-size:13px; color:var(--muted); margin-bottom:12px;"></div>
       <div class="cards-grid" id="bGrid"></div>
