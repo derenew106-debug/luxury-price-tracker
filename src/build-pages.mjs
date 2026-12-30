@@ -65,6 +65,12 @@ async function buildPages() {
     copyDirRecursive(appSrcDir, path.join(OUT_DIR, 'app'));
   }
 
+  // 1C. 複製水豚時鐘選單入口頁（/portal/）
+  const portalSrcDir = path.join(PUBLIC_DIR, 'portal');
+  if (fs.existsSync(portalSrcDir)) {
+    copyDirRecursive(portalSrcDir, path.join(OUT_DIR, 'portal'));
+  }
+
   // 2. 產出 overview.json
   const counts = db.prepare(`
     SELECT category, status, COUNT(*) as cnt FROM items GROUP BY category, status
