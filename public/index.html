@@ -181,17 +181,33 @@
       background: var(--thumb-bg); border: 1px solid var(--border); flex-shrink: 0;
     }
     .event-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .tracker-actions-inline { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; flex-shrink: 0; }
+    .tracker-mobile-bar { display: none; }
+    nav.tabs { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    nav.tabs::-webkit-scrollbar { display: none; }
+    nav.tabs button { scroll-snap-align: start; flex-shrink: 0; }
     @media (max-width: 760px) {
-      header { padding: 10px 14px; }
-      .brand-title { font-size: 15px; }
-      nav.tabs { padding: 0 10px; }
-      nav.tabs button { padding: 10px 11px; font-size: 13px; }
-      main { padding: 14px 12px 50px; }
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-      .kpi { padding: 12px; }
-      .kpi .value { font-size: 20px; }
-      .filters input[type="search"] { min-width: 100%; }
-      .filters select { flex: 1; min-width: 44%; }
+      header { padding: 0 12px; }
+      nav.tabs { padding: 0 8px; gap: 2px; }
+      nav.tabs button { padding: 11px 11px; font-size: 13px; min-height: 44px; }
+      .tracker-actions-inline { display: none; }
+      .tracker-mobile-bar {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+        padding: 8px 12px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+      }
+      .tracker-mobile-bar .btn { justify-content: center; min-height: 40px; font-size: 13px; width: 100%; }
+      #turnoverOverviewPanel h2 > div { width: 100%; display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #turnoverOverviewPanel h2 > div select { width: 100%; min-height: 38px; font-size: 12.5px; }
+      #turnoverOverviewPanel h2 > div #ovTurnoverResetBtn { width: 100%; min-height: 38px; justify-content: center; }
+      #turnoverOverviewPanel h2 > div #ovTurnoverWindowBadge { text-align: center; display: flex; align-items: center; justify-content: center; }
+      main { padding: 12px 10px 44px; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .kpi { padding: 11px; }
+      .kpi .value { font-size: 19px; }
+      .filters input[type="search"] { min-width: 100%; min-height: 40px; }
+      .filters select { flex: 1; min-width: 44%; min-height: 40px; }
       .modal-grid { grid-template-columns: 1fr !important; }
       .modal { width: 96vw !important; max-height: 92vh !important; }
     }
@@ -355,12 +371,16 @@
     <button data-tab="compare-bag">精品包跨店對比</button>
     <button data-tab="watches">手錶完整清單</button>
     <button data-tab="bags">精品包完整清單</button>
-    <div style="margin-left:auto; display:inline-flex; align-items:center; gap:6px; padding:6px 0; flex-shrink:0;">
+    <div class="tracker-actions-inline">
       <button class="btn btn-sm" id="btnSync">同步最新資料</button>
       <a class="btn btn-gold btn-sm" id="btnExport" href="/api/export/excel" download>匯出 Excel</a>
       <a class="btn btn-gold btn-sm embed-only-action" id="btnExportEmbed" href="/api/export/excel" download style="display:none;">匯出 Excel</a>
     </div>
   </nav>
+  <div class="tracker-mobile-bar" aria-label="手機快捷功能">
+    <button type="button" class="btn btn-sm" onclick="document.getElementById('btnSync').click()">↻ 同步最新資料</button>
+    <a class="btn btn-gold btn-sm" href="/api/export/excel" onclick="event.preventDefault();document.getElementById('btnExport').click();">⬇ 匯出 Excel</a>
+  </div>
 
   <main>
     <!-- 1. 總覽 -->
