@@ -147,7 +147,7 @@
       50% { opacity: 1; transform: scale(1.12); }
     }
 
-    /* 6 Orange / Tangerine clock-face nodes */
+    /* 6 Kyoto Wagashi 4E sliced citrus clock-face nodes (with leaves) */
     .node {
       position: absolute;
       z-index: 10;
@@ -155,84 +155,74 @@
       top: 50%;
       width: var(--node-size);
       height: var(--node-size);
-      border-radius: 50% 50% 48% 48%;
-      background:
-        radial-gradient(circle at 30% 24%, rgba(255, 249, 214, 0.72) 0%, rgba(255, 249, 214, 0) 24%),
-        radial-gradient(circle at 38% 32%, #ffbe4f 0%, #f98c1c 48%, #d96206 100%);
-      border: 2px solid #9e4304;
-      box-shadow: 0 7px 18px rgba(180, 78, 8, 0.28), inset 0 -6px 12px rgba(146, 52, 2, 0.26);
+      border-radius: 50%;
+      background: transparent;
+      border: 0;
       text-decoration: none;
-      color: #2f1703;
+      color: #4a2b14;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 10px;
+      padding: 8px;
       gap: 4px;
-      transition: border-color 0.16s, box-shadow 0.16s, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s;
       transform: translate(-50%, -50%) translate(var(--tx), var(--ty));
+      filter: drop-shadow(0 5px 12px rgba(105, 58, 22, 0.14));
     }
-    /* 橘子綠葉 */
-    .node::before {
-      content: "";
+    .node .citrus-bg {
       position: absolute;
-      top: -11px;
-      left: 54%;
-      width: 24px;
-      height: 13px;
-      background: linear-gradient(135deg, #4ade80 0%, #16a34a 70%, #15803d 100%);
-      border: 1.5px solid #14532d;
-      border-radius: 90% 0 90% 0;
-      transform: rotate(-18deg);
-      transform-origin: left bottom;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
       pointer-events: none;
+      z-index: 0;
     }
-    /* 橘子小蒂頭 */
-    .node::after {
-      content: "";
-      position: absolute;
-      top: -9px;
-      left: 50%;
-      width: 4px;
-      height: 10px;
-      background: #6b3b16;
-      border-radius: 2px;
-      transform: translateX(-50%) rotate(-8deg);
-      pointer-events: none;
+    .node .citrus-pulp {
+      transform-origin: 60px 64px;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .node:hover, .node:focus-visible, .node.is-active {
-      border-color: #7c2d12;
-      filter: brightness(1.06);
       outline: none;
-      box-shadow: 0 10px 26px rgba(217, 98, 6, 0.38), inset 0 -6px 12px rgba(146, 52, 2, 0.22);
-      transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(1.08);
+      filter: drop-shadow(0 9px 20px rgba(139, 69, 19, 0.26));
+      transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(1.07);
     }
-    .node-icon { font-size: 25px; line-height: 1; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.35)); }
-    .node-title { font-size: 13.5px; font-weight: 800; line-height: 1.25; color: #2b1402; text-shadow: 0 1px 0 rgba(255, 245, 214, 0.55); }
-    .node-wip {
-      font-size: 10px;
+    .node:hover .citrus-pulp, .node:focus-visible .citrus-pulp, .node.is-active .citrus-pulp {
+      transform: rotate(30deg);
+    }
+    .node-icon {
+      position: relative;
+      z-index: 2;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #4a2b14;
+      margin-top: 6px;
+    }
+    .node-icon svg { width: 100%; height: 100%; }
+    .node-title {
+      position: relative;
+      z-index: 2;
+      font-family: "Noto Serif TC", "Songti TC", "PMingLiU", "Georgia", serif;
+      font-size: 13px;
       font-weight: 700;
-      color: #7c2d12;
-      background: rgba(255, 251, 235, 0.92);
-      border: 1px solid #b45309;
-      padding: 1px 6px;
-      border-radius: 999px;
-      line-height: 1.3;
+      letter-spacing: 0.12em;
+      line-height: 1.25;
+      color: #4a2b14;
     }
     html[data-theme="dark"] .node {
-      border-color: #b45309;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 14px rgba(249, 140, 28, 0.16), inset 0 -6px 12px rgba(146, 52, 2, 0.32);
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
     }
 
     @media (max-width: 640px) {
-      .node { padding: 6px; gap: 3px; }
-      .node::before { width: 18px; height: 10px; top: -9px; }
-      .node::after { width: 3.5px; height: 8px; top: -7px; }
-      .node-icon { font-size: 18px; }
-      .node-title { font-size: 11px; }
-      .node-wip { font-size: 8.5px; padding: 0 5px; }
+      .node { padding: 6px; gap: 2px; }
+      .node-icon { width: 18px; height: 18px; margin-top: 5px; }
+      .node-title { font-size: 10.5px; letter-spacing: 0.05em; }
     }
 
     /* Exact clock positions (12, 2, 4, 6, 8, 10) */
@@ -321,34 +311,130 @@
         </svg>
       </div>
 
-      <!-- 6 個圓形功能按鈕：圖片中的 5 項（實際線上網址） + 文獻資料搜尋 -->
+      <!-- 6 個 4E 京都和菓子蜜柑功能按鈕（含橘子葉＋單色墨線圖示） -->
       <a href="https://derenew106-debug.github.io/luxury-price-tracker/app/" target="_blank" rel="noopener noreferrer" class="node n12" data-label="案件追蹤">
-        <span class="node-icon">📋</span>
+        <svg class="citrus-bg" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 15 Q60 6 64 3" stroke="#6c4322" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M61 13 C68 2, 83 2, 87 11 C79 18, 68 17, 61 13 Z" fill="#6ea862" stroke="#3f6a37" stroke-width="1.4"/>
+          <path d="M60 14 C54 6, 42 7, 39 14 C46 19, 54 18, 60 14 Z" fill="#82bd74" stroke="#3f6a37" stroke-width="1.2"/>
+          <circle cx="60" cy="64" r="50" fill="#d97b2c"/>
+          <circle cx="60" cy="64" r="44.5" fill="#fbf6ec"/>
+          <g class="citrus-pulp">
+            <circle cx="60" cy="64" r="40" fill="#f3c993" fill-opacity="0.48"/>
+            <g stroke="#fbf6ec" stroke-width="2.2">
+              <line x1="60" y1="24" x2="60" y2="104"/><line x1="20" y1="64" x2="100" y2="64"/>
+              <line x1="31.7" y1="35.7" x2="88.3" y2="92.3"/><line x1="88.3" y1="35.7" x2="31.7" y2="92.3"/>
+            </g>
+            <circle cx="60" cy="64" r="32" fill="#fbf6ec" fill-opacity="0.72"/>
+          </g>
+          <circle cx="60" cy="64" r="50" fill="none" stroke="#8b4513" stroke-width="1" stroke-opacity="0.35"/>
+        </svg>
+        <span class="node-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V3h6v1"/><path d="m9 12 2 2 4-4"/></svg></span>
         <span class="node-title">案件追蹤</span>
       </a>
 
       <a href="https://derenew106-debug.github.io/luxury-price-tracker/app/?view=photo" target="_blank" rel="noopener noreferrer" class="node n2" data-label="規格明細">
-        <span class="node-icon">📝</span>
+        <svg class="citrus-bg" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 15 Q60 6 64 3" stroke="#6c4322" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M61 13 C68 2, 83 2, 87 11 C79 18, 68 17, 61 13 Z" fill="#6ea862" stroke="#3f6a37" stroke-width="1.4"/>
+          <path d="M60 14 C54 6, 42 7, 39 14 C46 19, 54 18, 60 14 Z" fill="#82bd74" stroke="#3f6a37" stroke-width="1.2"/>
+          <circle cx="60" cy="64" r="50" fill="#d97b2c"/>
+          <circle cx="60" cy="64" r="44.5" fill="#fbf6ec"/>
+          <g class="citrus-pulp">
+            <circle cx="60" cy="64" r="40" fill="#f3c993" fill-opacity="0.48"/>
+            <g stroke="#fbf6ec" stroke-width="2.2">
+              <line x1="60" y1="24" x2="60" y2="104"/><line x1="20" y1="64" x2="100" y2="64"/>
+              <line x1="31.7" y1="35.7" x2="88.3" y2="92.3"/><line x1="88.3" y1="35.7" x2="31.7" y2="92.3"/>
+            </g>
+            <circle cx="60" cy="64" r="32" fill="#fbf6ec" fill-opacity="0.72"/>
+          </g>
+          <circle cx="60" cy="64" r="50" fill="none" stroke="#8b4513" stroke-width="1" stroke-opacity="0.35"/>
+        </svg>
+        <span class="node-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m20 16-4.5-4.5L6 20"/></svg></span>
         <span class="node-title">規格明細</span>
       </a>
 
       <a href="https://derenew106-debug.github.io/luxury-price-tracker/" target="_blank" rel="noopener noreferrer" class="node n4" data-label="每日行情">
-        <span class="node-icon">📈</span>
+        <svg class="citrus-bg" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 15 Q60 6 64 3" stroke="#6c4322" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M61 13 C68 2, 83 2, 87 11 C79 18, 68 17, 61 13 Z" fill="#6ea862" stroke="#3f6a37" stroke-width="1.4"/>
+          <path d="M60 14 C54 6, 42 7, 39 14 C46 19, 54 18, 60 14 Z" fill="#82bd74" stroke="#3f6a37" stroke-width="1.2"/>
+          <circle cx="60" cy="64" r="50" fill="#d97b2c"/>
+          <circle cx="60" cy="64" r="44.5" fill="#fbf6ec"/>
+          <g class="citrus-pulp">
+            <circle cx="60" cy="64" r="40" fill="#f3c993" fill-opacity="0.48"/>
+            <g stroke="#fbf6ec" stroke-width="2.2">
+              <line x1="60" y1="24" x2="60" y2="104"/><line x1="20" y1="64" x2="100" y2="64"/>
+              <line x1="31.7" y1="35.7" x2="88.3" y2="92.3"/><line x1="88.3" y1="35.7" x2="31.7" y2="92.3"/>
+            </g>
+            <circle cx="60" cy="64" r="32" fill="#fbf6ec" fill-opacity="0.72"/>
+          </g>
+          <circle cx="60" cy="64" r="50" fill="none" stroke="#8b4513" stroke-width="1" stroke-opacity="0.35"/>
+        </svg>
+        <span class="node-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M16 8h4v4"/></svg></span>
         <span class="node-title">每日行情</span>
       </a>
 
       <a href="https://derenew106-debug.github.io/jewelry-codex/" target="_blank" rel="noopener noreferrer" class="node n6" data-label="珠寶鑑定">
-        <span class="node-icon">💎</span>
+        <svg class="citrus-bg" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 15 Q60 6 64 3" stroke="#6c4322" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M61 13 C68 2, 83 2, 87 11 C79 18, 68 17, 61 13 Z" fill="#6ea862" stroke="#3f6a37" stroke-width="1.4"/>
+          <path d="M60 14 C54 6, 42 7, 39 14 C46 19, 54 18, 60 14 Z" fill="#82bd74" stroke="#3f6a37" stroke-width="1.2"/>
+          <circle cx="60" cy="64" r="50" fill="#d97b2c"/>
+          <circle cx="60" cy="64" r="44.5" fill="#fbf6ec"/>
+          <g class="citrus-pulp">
+            <circle cx="60" cy="64" r="40" fill="#f3c993" fill-opacity="0.48"/>
+            <g stroke="#fbf6ec" stroke-width="2.2">
+              <line x1="60" y1="24" x2="60" y2="104"/><line x1="20" y1="64" x2="100" y2="64"/>
+              <line x1="31.7" y1="35.7" x2="88.3" y2="92.3"/><line x1="88.3" y1="35.7" x2="31.7" y2="92.3"/>
+            </g>
+            <circle cx="60" cy="64" r="32" fill="#fbf6ec" fill-opacity="0.72"/>
+          </g>
+          <circle cx="60" cy="64" r="50" fill="none" stroke="#8b4513" stroke-width="1" stroke-opacity="0.35"/>
+        </svg>
+        <span class="node-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M2 9h20"/></svg></span>
         <span class="node-title">珠寶鑑定</span>
       </a>
 
       <a href="https://derenew106-debug.github.io/gem-auction-tracker/" target="_blank" rel="noopener noreferrer" class="node n8" data-label="彩寶拍賣">
-        <span class="node-icon">🔨</span>
+        <svg class="citrus-bg" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 15 Q60 6 64 3" stroke="#6c4322" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M61 13 C68 2, 83 2, 87 11 C79 18, 68 17, 61 13 Z" fill="#6ea862" stroke="#3f6a37" stroke-width="1.4"/>
+          <path d="M60 14 C54 6, 42 7, 39 14 C46 19, 54 18, 60 14 Z" fill="#82bd74" stroke="#3f6a37" stroke-width="1.2"/>
+          <circle cx="60" cy="64" r="50" fill="#d97b2c"/>
+          <circle cx="60" cy="64" r="44.5" fill="#fbf6ec"/>
+          <g class="citrus-pulp">
+            <circle cx="60" cy="64" r="40" fill="#f3c993" fill-opacity="0.48"/>
+            <g stroke="#fbf6ec" stroke-width="2.2">
+              <line x1="60" y1="24" x2="60" y2="104"/><line x1="20" y1="64" x2="100" y2="64"/>
+              <line x1="31.7" y1="35.7" x2="88.3" y2="92.3"/><line x1="88.3" y1="35.7" x2="31.7" y2="92.3"/>
+            </g>
+            <circle cx="60" cy="64" r="32" fill="#fbf6ec" fill-opacity="0.72"/>
+          </g>
+          <circle cx="60" cy="64" r="50" fill="none" stroke="#8b4513" stroke-width="1" stroke-opacity="0.35"/>
+        </svg>
+        <span class="node-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2 2 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/></svg></span>
         <span class="node-title">彩寶拍賣</span>
       </a>
 
       <a href="https://derenew106-debug.github.io/gem-literature-portal/" target="_blank" rel="noopener noreferrer" class="node n10" data-label="文獻資料搜尋">
-        <span class="node-icon">📚</span>
+        <svg class="citrus-bg" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M60 15 Q60 6 64 3" stroke="#6c4322" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M61 13 C68 2, 83 2, 87 11 C79 18, 68 17, 61 13 Z" fill="#6ea862" stroke="#3f6a37" stroke-width="1.4"/>
+          <path d="M60 14 C54 6, 42 7, 39 14 C46 19, 54 18, 60 14 Z" fill="#82bd74" stroke="#3f6a37" stroke-width="1.2"/>
+          <circle cx="60" cy="64" r="50" fill="#d97b2c"/>
+          <circle cx="60" cy="64" r="44.5" fill="#fbf6ec"/>
+          <g class="citrus-pulp">
+            <circle cx="60" cy="64" r="40" fill="#f3c993" fill-opacity="0.48"/>
+            <g stroke="#fbf6ec" stroke-width="2.2">
+              <line x1="60" y1="24" x2="60" y2="104"/><line x1="20" y1="64" x2="100" y2="64"/>
+              <line x1="31.7" y1="35.7" x2="88.3" y2="92.3"/><line x1="88.3" y1="35.7" x2="31.7" y2="92.3"/>
+            </g>
+            <circle cx="60" cy="64" r="32" fill="#fbf6ec" fill-opacity="0.72"/>
+          </g>
+          <circle cx="60" cy="64" r="50" fill="none" stroke="#8b4513" stroke-width="1" stroke-opacity="0.35"/>
+        </svg>
+        <span class="node-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2Z"/><path d="M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7Z"/></svg></span>
         <span class="node-title">文獻資料搜尋</span>
       </a>
     </div>
