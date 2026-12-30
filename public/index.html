@@ -342,17 +342,9 @@
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand-title">
-      <span class="brand-badge">大千AI百寶袋</span>
-      <span>每日行情追蹤（黃金・名錶・精品包）</span>
-    </div>
-    <div class="header-actions">
-      <a class="btn" href="https://derenew106-debug.github.io/luxury-price-tracker/portal/" style="text-decoration:none;">← 返回選單</a>
-      <button class="btn" id="btnThemeToggle" type="button">深色模式</button>
-      <button class="btn" id="btnSync">同步最新雲端資料</button>
-      <a class="btn btn-gold" id="btnExport" href="/api/export/excel" download>匯出 Excel (.xlsx)</a>
-    </div>
+  <header style="padding: 0 16px; height: 52px; flex-wrap: nowrap;">
+    <a class="btn btn-sm" href="https://derenew106-debug.github.io/luxury-price-tracker/portal/" style="text-decoration:none; font-size:13px; padding:6px 11px;">← 返回選單</a>
+    <button class="btn btn-sm" id="btnThemeToggle" type="button" style="font-size:13px; padding:6px 11px;">深色模式</button>
   </header>
 
   <nav class="tabs" id="mainTabs">
@@ -363,8 +355,10 @@
     <button data-tab="compare-bag">精品包跨店對比</button>
     <button data-tab="watches">手錶完整清單</button>
     <button data-tab="bags">精品包完整清單</button>
-    <div class="embed-only-action">
-      <a class="btn btn-gold btn-sm" id="btnExportEmbed" href="/api/export/excel" download>匯出 Excel</a>
+    <div style="margin-left:auto; display:inline-flex; align-items:center; gap:6px; padding:6px 0; flex-shrink:0;">
+      <button class="btn btn-sm" id="btnSync">同步最新資料</button>
+      <a class="btn btn-gold btn-sm" id="btnExport" href="/api/export/excel" download>匯出 Excel</a>
+      <a class="btn btn-gold btn-sm embed-only-action" id="btnExportEmbed" href="/api/export/excel" download style="display:none;">匯出 Excel</a>
     </div>
   </nav>
 

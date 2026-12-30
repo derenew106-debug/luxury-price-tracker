@@ -589,39 +589,16 @@
 </head>
 <body>
 
-  <!-- ================= 全站統一頂部導覽列（大千AI百寶袋 · Medusa 暖白精品畫報風） ================= -->
+  <!-- ================= 全站統一頂部導覽列（返回選單 ＋ 深色模式） ================= -->
   <header class="lux-header">
-    <div class="lux-header-inner max-w-6xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-      <div class="lux-brand-row flex items-center gap-2.5">
-        <a href="https://derenew106-debug.github.io/luxury-price-tracker/portal/" class="lux-btn-subtle px-2 py-1 text-xs inline-flex items-center gap-1 no-underline" style="color: var(--text); text-decoration: none;">← 返回選單</a>
-        <button type="button" onclick="openContractHomeView()" class="text-sm sm:text-[15.5px] font-bold tracking-[0.08em] leading-none cursor-pointer bg-transparent border-0 p-0" style="color: var(--text);">大千AI百寶袋</button>
-        <span id="roleBadge" class="lux-badge">載入中</span>
-      </div>
-
-      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <nav class="flex items-center">
-          <button type="button" id="navContractBtn" onclick="openContractHomeView()" class="lux-nav-pill active">
-            <span>案件追蹤</span>
-          </button>
-          <button type="button" id="navPhotoBtn" onclick="openStandalonePhotoForm()" class="lux-nav-pill">
-            <span>規格明細</span>
-          </button>
-          <button type="button" id="navTrackerBtn" onclick="openPriceTrackerView('contract')" class="lux-nav-pill">
-            <span>每日行情</span>
-          </button>
-          <button type="button" id="navCodexBtn" onclick="openJewelryCodexView('contract')" class="lux-nav-pill">
-            <span>珠寶鑑定</span>
-          </button>
-          <button type="button" id="navAuctionBtn" onclick="openGemAuctionView('contract')" class="lux-nav-pill">
-            <span>彩寶拍賣</span>
-          </button>
-        </nav>
-
-        <button type="button" id="btnToggleTheme" onclick="toggleAppTheme()" class="lux-btn-subtle px-2.5 py-1.5 text-xs flex items-center gap-1.5" title="切換暖白 / 深墨主題" aria-label="切換主題">
-          <svg id="iconThemeMoon" class="icon-svg" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-          <svg id="iconThemeSun" class="icon-svg hidden" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        </button>
-      </div>
+    <div class="lux-header-inner max-w-6xl mx-auto px-3.5 sm:px-6 h-[52px] flex items-center justify-between gap-2">
+      <a href="https://derenew106-debug.github.io/luxury-price-tracker/portal/" class="lux-btn-subtle px-2.5 py-1.5 text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1 no-underline" style="color: var(--text); text-decoration: none;">← 返回選單</a>
+      <span id="roleBadge" class="hidden" aria-hidden="true">載入中</span>
+      <button type="button" id="btnToggleTheme" onclick="toggleAppTheme()" class="lux-btn-subtle px-2.5 py-1.5 text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5" title="切換深色／淺色模式" aria-label="切換深色或淺色模式">
+        <svg id="iconThemeMoon" class="icon-svg" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg id="iconThemeSun" class="icon-svg hidden" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <span id="themeToggleLabel">深色模式</span>
+      </button>
     </div>
   </header>
 
@@ -4646,6 +4623,7 @@ window.EXCEL_TEMPLATES_B64 = {
 
       const moon = document.getElementById('iconThemeMoon');
       const sun = document.getElementById('iconThemeSun');
+      const lbl = document.getElementById('themeToggleLabel');
       if (moon && sun) {
         if (currentTheme === 'dark') {
           moon.classList.add('hidden');
@@ -4655,6 +4633,7 @@ window.EXCEL_TEMPLATES_B64 = {
           sun.classList.add('hidden');
         }
       }
+      if (lbl) lbl.textContent = currentTheme === 'dark' ? '淺色模式' : '深色模式';
 
       if (syncFrames) {
         syncChildFrameThemes();

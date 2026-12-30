@@ -1431,7 +1431,7 @@ $('btnSync').addEventListener('click', async () => {
       try { localStorage.setItem('APP_THEME', clean); } catch (_) {}
     }
     const btn = $('btnThemeToggle');
-    if (btn) btn.textContent = clean === 'dark' ? '象牙白模式' : '深色模式';
+    if (btn) btn.textContent = clean === 'dark' ? '淺色模式' : '深色模式';
   }
 
   const paramTheme = qs.get('theme');
