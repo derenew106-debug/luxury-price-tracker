@@ -678,7 +678,6 @@
         <div class="flex items-center justify-between border-b pb-3 lux-divider">
           <div>
             <h2 class="text-base font-bold">新建分店合約建件</h2>
-            <p class="text-xs lux-muted mt-0.5">填寫完成後將自動寫入總表並生成專屬追蹤 QR Code</p>
           </div>
           <span class="lux-badge lux-badge-gold">分店作業</span>
         </div>
@@ -723,7 +722,6 @@
               <span>立即為此合約拍照切圖＆產出規格明細表 (.xlsx)</span>
             </button>
           </div>
-          <p class="text-[11px] lux-muted">可截圖或長按儲存上方 QR Code，實際寄出時再切換至「查詢 / 送件至營業部」點選送件</p>
         </div>
       </section>
 
@@ -743,7 +741,7 @@
                 <button type="button" id="btnLockRole" onclick="lockCurrentRoleUI()" class="hidden text-sm lux-muted underline hover:opacity-80">上鎖</button>
               </div>
             </div>
-            <p id="gateDesc" class="text-sm lux-muted leading-relaxed">請輸入通行碼以檢視案件清單與進度。</p>
+            <p id="gateDesc" class="hidden"></p>
             <div class="flex gap-2">
               <input id="gatePinInput" type="password" inputmode="numeric" onkeydown="if(event.key==='Enter') verifyCurrentRoleAccess(false)" class="lux-input flex-1" placeholder="請輸入通行碼 (PIN)">
               <button id="gateSubmitBtn" type="button" onclick="verifyCurrentRoleAccess(false)" class="lux-btn-primary px-4 py-2 text-sm whitespace-nowrap">
@@ -786,7 +784,6 @@
               <svg class="icon-svg icon-svg-lg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             </div>
             <div class="text-sm font-bold">案件詳情與進度工作台</div>
-            <p class="text-xs lux-muted max-w-sm mx-auto leading-relaxed">完成左側身分驗證並選擇合約後，此處將顯示六階段時間軸、鎖價狀態、作業操作與專屬規格明細表入口。</p>
           </div>
 
           <!-- 案件基本資料卡（含各階段時間進度條） -->
@@ -927,7 +924,6 @@
               <div class="text-xs font-bold">
                 <span id="qrLabelCid" class="lux-gold"></span> ｜ <span id="qrLabelCust"></span>
               </div>
-              <p class="text-[11px] lux-muted">可長按儲存圖片或提供給其他部門掃描更新進度</p>
             </div>
           </div>
         </div>
@@ -1411,7 +1407,6 @@ window.EXCEL_TEMPLATES_B64 = {
       </div>
       <div>
         <div class="text-sm sm:text-base font-bold tracking-wide">收購品規格明細表 — 自動切圖與滿格出表</div>
-        <div class="text-[11px] lux-muted mt-0.5">純瀏覽器端處理 · 免安裝免啟動 · 支援跨分店電腦與手機直接匯出原版 Excel (.xlsx)</div>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
@@ -1491,7 +1486,7 @@ window.EXCEL_TEMPLATES_B64 = {
             <input type="checkbox" id="pfEmbedQrToggle" checked class="w-4 h-4 cursor-pointer" style="accent-color: var(--gold);" />
             <span>
               <strong style="color: var(--text);">自動嵌入案件追蹤 QR Code（表單底部附件區）</strong>
-              <span id="pfQrHintText" class="block text-[11px] lux-muted mt-0.5">將自動帶入本案追蹤網址，置於簽核列下方附件區，不遮擋任何商品照片</span>
+              <span id="pfQrHintText" class="hidden"></span>
             </span>
           </label>
           <div id="pfQrPreviewBox" class="p-1 bg-white rounded-lg border border-slate-200 shrink-0" title="將寫入 Excel 底部附件區的案件 QR Code"></div>
@@ -1506,7 +1501,6 @@ window.EXCEL_TEMPLATES_B64 = {
 
         <div id="pfDropzone" class="pf-dropzone">
           <div class="text-sm font-bold">拖曳商品照片到此處，或點選下方按鈕匯入／手機拍照</div>
-          <div class="text-xs lux-muted mt-1">「大盤照自動辨識」會自動找出盤內每件飾品並對齊格比例；「多張單品照」則每張照片對應 1 格</div>
           <div class="flex flex-wrap justify-center gap-2 mt-3">
             <button type="button" id="pfBtnUploadTray" class="lux-btn-primary text-xs px-4 py-2 inline-flex items-center gap-1.5">
               <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
@@ -1545,7 +1539,6 @@ window.EXCEL_TEMPLATES_B64 = {
             <button type="button" id="pfBtnRedetect" class="pf-tool-btn">重新自動偵測</button>
           </div>
 
-          <span class="text-[11px] lux-muted ml-auto">點框選取 · 拖曳四角微調（Alt 自由比例）· Shift+點多選合併 · 空白處拉框新增</span>
         </div>
 
         <div class="pf-canvas-wrap">
@@ -1583,7 +1576,6 @@ window.EXCEL_TEMPLATES_B64 = {
         </datalist>
 
         <div id="pfItemList" class="max-h-[520px] overflow-y-auto space-y-2 pr-1">
-          <div class="lux-muted text-xs text-center py-8">載入照片後，商品會依序出現在這裡</div>
         </div>
 
         <button type="button" id="pfBtnGenerate" disabled class="w-full lux-btn-primary disabled:opacity-45 py-3 px-4 text-sm flex items-center justify-center gap-2 shadow-sm">
